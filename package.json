@@ -1,0 +1,28 @@
+{
+    "name": "nimble-monorepo",
+    "version": "0.0.1",
+    "description": "A VS Code extension for a lightweight AI coding assistant.",
+    "type": "module",
+    "main": "index.js",
+    "scripts": {},
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/msanatan/nimble.git"
+    },
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/msanatan/nimble/issues"
+    },
+    "homepage": "https://github.com/msanatan/nimble#readme",
+    "private": true,
+    "engines": {
+        "node": ">=22.18.0"
+    },
+    "workspaces": [
+        "packages/*"
+    ],
+    "devDependencies": {
+        "@types/node": "^25.2.3",
+        "typescript": "^5.9.3"
+    }
+}
