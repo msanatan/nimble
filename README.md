@@ -1,71 +1,77 @@
-# nimble README
+# Nimble
 
-This is the README for your extension "nimble". After writing up a brief description, we recommend including the following sections.
+Nimble is a desktop-only VS Code extension that hosts a minimal coding agent inside an editor webview. The current implementation delivers the first end-to-end slice from the implementation plan:
 
-## Features
+- open a React panel inside VS Code
+- configure an Ollama host and model
+- submit prompts through a typed bridge
+- stream assistant output back into the transcript
+- cancel an in-flight turn
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
+## Commands
 
-For example if there is an image subfolder under your extension project workspace:
+- `Nimble: Open Panel`
+- `Nimble: Test Ollama Connection`
 
-\!\[feature X\]\(images/feature-x.png\)
+## Settings
 
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+- `nimble.ollamaHost`: default Ollama host, defaults to `http://127.0.0.1:11434`
+- `nimble.defaultModel`: default model loaded into the Nimble panel
 
-## Requirements
+## System Prompt
 
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+Nimble ships a default system prompt in `prompts/system.md`. New chats persist the resolved system prompt into their message history.
 
-## Extension Settings
+To add workspace-specific instructions, create:
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
+```text
+.nimble/system.md
+```
 
-For example:
+When present, this workspace prompt replaces Nimble's bundled default for new chats.
 
-This extension contributes the following settings:
+## Development
 
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
+```bash
+npm install
+npm run build
+```
 
-## Known Issues
+For debugger-driven development in VS Code:
 
-Calling out known issues can help limit users opening duplicate issues against your extension.
+- use `Run Nimble Extension` to do a one-shot build and launch the extension host
+- use `Run Nimble Extension With Watchers` to start TypeScript, esbuild, and webview watchers before launch
 
-## Release Notes
+For terminal-driven iterative work:
 
-Users appreciate release notes as you update your extension.
+```bash
+npm run watch
+```
 
-### 1.0.0
+The extension host is bundled with `esbuild`. The webview is built separately with Vite.
 
-Initial release of ...
+## Packaging
 
-### 1.0.1
+To produce a `.vsix` file:
 
-Fixed issue #.
+```bash
+npm run package:vsix
+```
 
-### 1.1.0
+This runs the production build and then packages the extension with `vsce`.
 
-Added features X, Y, and Z.
+## Current Scope
 
----
+Implemented now:
 
-## Following extension guidelines
+- extension/webview split
+- typed message protocol with runtime validation on inbound webview requests
+- in-memory chat threads
+- Ollama model listing and streaming chat
+- cancellation with `AbortController`
 
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
+Planned next:
 
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
+- workspace-backed persistence
+- tool execution and approvals
+- compaction and richer agent state

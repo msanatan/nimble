@@ -7,42 +7,101 @@
     "vscode": "^1.115.0"
   },
   "categories": [
-    "Other"
+    "AI",
+    "Chat"
   ],
-  "activationEvents": [],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "nimble.helloWorld",
-        "title": "Hello World"
+        "command": "nimble.openPanel",
+        "title": "Nimble: Focus Sidebar"
+      },
+      {
+        "command": "nimble.testConnection",
+        "title": "Nimble: Test Ollama Connection"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "nimble",
+          "title": "Nimble",
+          "icon": "media/nimble.svg"
+        }
+      ]
+    },
+    "views": {
+      "nimble": [
+        {
+          "type": "webview",
+          "id": "nimble.sidebar",
+          "name": "Chat"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Nimble",
+      "properties": {
+        "nimble.ollamaHost": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "description": "Default Ollama host for Nimble."
+        },
+        "nimble.defaultModel": {
+          "type": "string",
+          "default": "",
+          "description": "Default Ollama model used when the Nimble panel opens."
+        }
+      }
+    }
   },
   "scripts": {
-    "vscode:prepublish": "npm run package",
-    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "vscode:prepublish": "npm run build:prod",
+    "validate": "npm run check-types && npm run check-types:webview && npm run lint",
+    "build": "npm run validate && npm run build:webview && npm run build:extension",
+    "build:webview": "vite build --config webview/vite.config.ts",
+    "build:extension": "node esbuild.js",
+    "build:prod": "npm run validate && npm run build:webview && npm run build:extension:prod",
+    "build:extension:prod": "node esbuild.js --production",
+    "check-types:webview": "tsc -p webview/tsconfig.json --noEmit",
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
+    "watch:webview": "vite build --watch --config webview/vite.config.ts",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "package:vsix": "vsce package",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "pretest": "npm run compile-tests && npm run build",
     "check-types": "tsc --noEmit",
-    "lint": "eslint src",
+    "lint": "eslint src webview/src",
     "test": "vscode-test"
   },
+  "repository": {
+    "url": "https://github.com/msanatan/nimble"
+  },
+  "dependencies": {
+    "lucide-react": "^1.8.0",
+    "marked": "^18.0.0",
+    "ollama": "0.5.17",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
   "devDependencies": {
-    "@types/vscode": "^1.115.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "22.x",
-    "typescript-eslint": "^8.56.1",
-    "eslint": "^9.39.3",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "@types/vscode": "^1.115.0",
+    "@vitejs/plugin-react": "5.0.2",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.2",
     "esbuild": "^0.27.3",
+    "eslint": "^9.39.3",
     "npm-run-all": "^4.1.5",
     "typescript": "^5.9.3",
-    "@vscode/test-cli": "^0.0.12",
-    "@vscode/test-electron": "^2.5.2"
+    "typescript-eslint": "^8.56.1",
+    "vite": "7.1.4"
   }
 }

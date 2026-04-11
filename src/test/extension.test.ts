@@ -1,15 +1,30 @@
 import * as assert from 'assert';
+import { parseWebviewRequest } from '../extension/types/protocol';
 
-// You can import and use all API from the 'vscode' module
-// as well as import your extension to test it
-import * as vscode from 'vscode';
-// import * as myExtension from '../../extension';
+suite('Protocol Tests', () => {
+	test('accepts a valid submit prompt message', () => {
+		const message = parseWebviewRequest({
+			type: 'nimble/submitPrompt',
+			chatId: 'chat-1',
+			prompt: 'hello',
+		});
 
-suite('Extension Test Suite', () => {
-	vscode.window.showInformationMessage('Start all tests.');
+		assert.deepStrictEqual(message, {
+			type: 'nimble/submitPrompt',
+			chatId: 'chat-1',
+			prompt: 'hello',
+		});
+	});
 
-	test('Sample test', () => {
-		assert.strictEqual(-1, [1, 2, 3].indexOf(5));
-		assert.strictEqual(-1, [1, 2, 3].indexOf(0));
+	test('rejects malformed messages', () => {
+		const message = parseWebviewRequest({
+			type: 'nimble/updateProviderSettings',
+			provider: {
+				host: 1,
+				model: 'qwen3:8b',
+			},
+		});
+
+		assert.strictEqual(message, null);
 	});
 });

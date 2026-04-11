@@ -6,4 +6,6 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
-- Initial release
+- Replaced the generator scaffold with the Nimble extension architecture.
+- Added a React + Vite webview panel with typed bridge messaging.
+- Added Ollama model listing, streaming chat, and cancellation plumbing.

@@ -149,3 +149,5 @@ vite.config.ts.timestamp-*
 # IDEs and editors
 .vscode
 .idea
+
+*.vsix
