@@ -1,8 +1,20 @@
 export interface ProviderSettings {
+	provider: string;
 	host: string;
 	model: string;
 	apiKey?: string;
 	hasApiKey?: boolean;
+	models?: {
+		[provider: string]: string;
+	};
+	hosts?: {
+		[provider: string]: string;
+	};
+}
+
+export interface ProviderMetadata {
+	id: string;
+	label: string;
 }
 
 export interface ProviderConfig {
@@ -44,7 +56,6 @@ export type ProviderStreamEvent =
 	};
 
 export interface ModelProvider {
-	readonly id: string;
 	listModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]>;
 	streamChat(request: ProviderChatRequest): AsyncIterable<ProviderStreamEvent>;
 }

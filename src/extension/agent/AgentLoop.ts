@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { PromptAssembler } from './PromptAssembler';
+import { ProviderFactory } from '../provider/ProviderFactory';
 import type { ChatRepository } from '../storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus } from '../types/chat';
 import type { ModelProvider, ProviderSettings } from '../types/provider';
@@ -45,16 +46,8 @@ export class AgentLoop {
 
 		try {
 			const messages = this.promptAssembler.assemble(chat, prompt);
-			const headers = providerSettings.apiKey
-				? { Authorization: `Bearer ${providerSettings.apiKey}` }
-				: undefined;
 			for await (const event of this.provider.streamChat({
-				config: {
-					host: providerSettings.host,
-					model: providerSettings.model,
-					apiKey: providerSettings.apiKey,
-					headers,
-				},
+				config: ProviderFactory.createConfig(providerSettings),
 				messages,
 				signal: abortController.signal,
 			})) {
