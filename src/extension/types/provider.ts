@@ -15,6 +15,8 @@ export interface ProviderConfig {
 export interface ModelInfo {
 	id: string;
 	label: string;
+	format?: string;
+	maxContextLength?: number;
 }
 
 export interface ProviderMessage {
