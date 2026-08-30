@@ -59,6 +59,7 @@ export function App() {
 	const [banner, setBanner] = useState<string | null>(null);
 	const [activeDrawer, setActiveDrawer] = useState<'history' | 'settings' | null>(null);
 	const [isRefreshingModels, setIsRefreshingModels] = useState(false);
+	const transcriptRef = useRef<HTMLDivElement | null>(null);
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
 	useEffect(() => {
@@ -113,6 +114,15 @@ export function App() {
 		textarea.style.height = '0px';
 		textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
 	}, [draft]);
+
+	useEffect(() => {
+		const transcript = transcriptRef.current;
+		if (!transcript) {
+			return;
+		}
+
+		transcript.scrollTop = transcript.scrollHeight;
+	}, [draft, state.activeChatId, visibleMessages]);
 
 	function updateProvider(provider: ProviderSettings): void {
 		vscode.post({ type: 'nimble/updateProviderSettings', provider });
@@ -316,7 +326,7 @@ export function App() {
 				) : null}
 
 				<main className="chatPanel">
-					<div className="transcript">
+					<div ref={transcriptRef} className="transcript">
 						{visibleMessages.length ? (
 							visibleMessages.map((message) => (
 								<article key={message.id} className={`bubble ${message.role}`}>
