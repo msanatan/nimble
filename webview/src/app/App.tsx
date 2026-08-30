@@ -58,11 +58,18 @@ export function App() {
 	const [apiKeyDraft, setApiKeyDraft] = useState('');
 	const [banner, setBanner] = useState<string | null>(null);
 	const [activeDrawer, setActiveDrawer] = useState<'history' | 'settings' | null>(null);
+	const [isRefreshingModels, setIsRefreshingModels] = useState(false);
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
 	useEffect(() => {
 		const dispose = vscode.onMessage((event) => {
 			setState((current) => reduceEvent(current, event));
+			if (event.type === 'nimble/modelsLoaded' || event.type === 'nimble/error') {
+				setIsRefreshingModels(false);
+			}
+			if (event.type === 'nimble/chatCreated' || event.type === 'nimble/chatSelected') {
+				setActiveDrawer(null);
+			}
 			if (event.type === 'nimble/error') {
 				setBanner(event.message);
 			}
@@ -116,12 +123,24 @@ export function App() {
 			return;
 		}
 
+		setActiveDrawer(null);
 		vscode.post({
 			type: 'nimble/submitPrompt',
 			chatId: activeChat.id,
 			prompt: draft.trim(),
 		});
 		setDraft('');
+	}
+
+	function createChat(): void {
+		setActiveDrawer(null);
+		vscode.post({ type: 'nimble/createChat' });
+	}
+
+	function refreshModels(): void {
+		setIsRefreshingModels(true);
+		setBanner(null);
+		vscode.post({ type: 'nimble/loadModels' });
 	}
 
 	return (
@@ -134,7 +153,7 @@ export function App() {
 					<button
 						className="iconButton"
 						title="New Chat"
-						onClick={() => vscode.post({ type: 'nimble/createChat' })}
+						onClick={createChat}
 					>
 						<Plus size={15} />
 					</button>
@@ -198,8 +217,15 @@ export function App() {
 					<section className="drawerPanel overlayPanel">
 						<div className="sectionHeader">
 							<span>Settings</span>
-							<button className="iconButton" title="Reload models" onClick={() => vscode.post({ type: 'nimble/loadModels' })}>
-								<RefreshCw size={14} />
+							<button
+								className="iconButton"
+								title={isRefreshingModels ? 'Reloading models…' : 'Reload models'}
+								onClick={refreshModels}
+								disabled={isRefreshingModels}
+								aria-label={isRefreshingModels ? 'Reloading models' : 'Reload models'}
+								aria-busy={isRefreshingModels}
+							>
+								<RefreshCw className={isRefreshingModels ? 'spin' : undefined} size={14} />
 							</button>
 						</div>
 						<div className="settingsFields">
@@ -327,7 +353,11 @@ export function App() {
 				<textarea
 					ref={textareaRef}
 					value={draft}
-					onChange={(event) => setDraft(event.target.value)}
+					onFocus={() => setActiveDrawer(null)}
+					onChange={(event) => {
+						setActiveDrawer(null);
+						setDraft(event.target.value);
+					}}
 					onKeyDown={(event) => {
 						if (event.key === 'Enter' && !event.shiftKey) {
 							event.preventDefault();
