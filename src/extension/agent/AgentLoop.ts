@@ -4,7 +4,6 @@ import type { ChatRepository } from '../storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus } from '../types/chat';
 import type { ModelProvider, ProviderSettings } from '../types/provider';
 import type { WebviewBridge } from '../webview/WebviewBridge';
-import { createProviderConfig } from '../provider/OllamaProvider';
 
 export class AgentLoop {
 	private readonly promptAssembler = new PromptAssembler();
@@ -12,9 +11,13 @@ export class AgentLoop {
 
 	public constructor(
 		private readonly chatRepository: ChatRepository,
-		private readonly provider: ModelProvider,
+		private provider: ModelProvider,
 		private readonly bridge: WebviewBridge,
 	) {}
+
+	public setProvider(provider: ModelProvider): void {
+		this.provider = provider;
+	}
 
 	public async runPrompt(chatId: string, prompt: string, providerSettings: ProviderSettings): Promise<void> {
 		const chat = this.chatRepository.getChat(chatId);
@@ -42,8 +45,16 @@ export class AgentLoop {
 
 		try {
 			const messages = this.promptAssembler.assemble(chat, prompt);
+			const headers = providerSettings.apiKey
+				? { Authorization: `Bearer ${providerSettings.apiKey}` }
+				: undefined;
 			for await (const event of this.provider.streamChat({
-				config: createProviderConfig(providerSettings),
+				config: {
+					host: providerSettings.host,
+					model: providerSettings.model,
+					apiKey: providerSettings.apiKey,
+					headers,
+				},
 				messages,
 				signal: abortController.signal,
 			})) {
