@@ -19,7 +19,7 @@
       },
       {
         "command": "nimble.testConnection",
-        "title": "Nimble: Test Ollama Connection"
+        "title": "Nimble: Test Provider Connection"
       }
     ],
     "viewsContainers": {
@@ -50,7 +50,7 @@
         },
         "nimble.lmstudioHost": {
           "type": "string",
-          "default": "http://127.0.0.1:1234/v1",
+          "default": "http://127.0.0.1:1234",
           "description": "Default LM Studio host"
         },
         "nimble.defaultModel": {
@@ -70,6 +70,7 @@
     "build:prod": "npm run validate && npm run build:webview && npm run build:extension:prod",
     "build:extension:prod": "node esbuild.js --production",
     "check-types:webview": "tsc -p webview/tsconfig.json --noEmit",
+    "connection:test": "tsx src/scripts/testConnection.ts",
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:webview": "vite build --watch --config webview/vite.config.ts",
@@ -107,6 +108,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.9.1",
     "npm-run-all": "^4.1.5",
+    "tsx": "^4.23.13",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.56.1",
     "vite": "^8.2.2"
