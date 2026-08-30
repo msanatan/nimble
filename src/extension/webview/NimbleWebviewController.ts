@@ -6,17 +6,17 @@ import { ChatStorage } from '../storage/ChatStorage';
 import { ChatMessageStatus } from '../types/chat';
 import { parseWebviewRequest, type WebviewState } from '../types/protocol';
 import { SettingsService } from '../state/SettingsService';
-import { OllamaProvider } from '../provider/OllamaProvider';
+import { ProviderFactory } from '../provider/ProviderFactory';
 import { WebviewBridge } from './WebviewBridge';
 import { getWebviewHtml } from './getWebviewHtml';
-import type { ModelInfo, ProviderSettings } from '../types/provider';
+import type { ModelInfo, ModelProvider, ProviderSettings } from '../types/provider';
 
 export class NimbleWebviewController {
 	private readonly chatStorage: ChatStorage;
 	private readonly chatRepository: ChatRepository;
 	private readonly systemPromptPromise: Promise<string>;
 	private readonly settingsService: SettingsService;
-	private readonly provider = new OllamaProvider();
+	private provider: ModelProvider;
 	private readonly bridge: WebviewBridge;
 	private readonly agentLoop: AgentLoop;
 	private activeChatId: string | null = null;
@@ -34,7 +34,17 @@ export class NimbleWebviewController {
 		this.settingsService = new SettingsService(context);
 		this.providerSettingsPromise = this.settingsService.getProviderSettings();
 		this.bridge = new WebviewBridge((message) => this.webview.postMessage(message));
+
+		this.provider = ProviderFactory.create(ProviderFactory.defaultProviderId);
 		this.agentLoop = new AgentLoop(this.chatRepository, this.provider, this.bridge);
+
+		this.providerSettingsPromise.then((settings) => {
+			this.provider = ProviderFactory.create(settings.provider);
+			this.agentLoop.setProvider(this.provider);
+		}).catch(() => {
+			this.provider = ProviderFactory.create(ProviderFactory.defaultProviderId);
+			this.agentLoop.setProvider(this.provider);
+		});
 		this.activeChatId = storedState.activeChatId;
 		this.chatRepository.setOnDidChange((chats) => {
 			void this.persistChats(chats);
@@ -79,35 +89,41 @@ export class NimbleWebviewController {
 						this.bridge.postChatDeleted(message.chatId, this.activeChatId);
 						await this.postState();
 						break;
-					case 'nimble/submitPrompt':
+					case 'nimble/submitPrompt': {
 						await this.ensureChat();
+						const providerSettings = await this.settingsService.getProviderConfigSettings();
+						this.provider = ProviderFactory.create(providerSettings.provider);
+						this.agentLoop.setProvider(this.provider);
 						await this.agentLoop.runPrompt(
 							message.chatId,
 							message.prompt,
-							await this.settingsService.getProviderConfigSettings(),
+							providerSettings,
 						);
 						await this.postState();
 						break;
+					}
 					case 'nimble/cancelTurn':
 						this.agentLoop.cancel(message.chatId);
 						break;
 					case 'nimble/updateProviderSettings': {
+						const previousSettings = await this.providerSettingsPromise;
 						const settings = await this.settingsService.updateProviderSettings(message.provider);
 						this.providerSettingsPromise = Promise.resolve(settings);
+						this.provider = ProviderFactory.create(settings.provider);
+						this.agentLoop.setProvider(this.provider);
 						this.bridge.postProviderUpdated(settings);
+						if (settings.provider !== previousSettings.provider) {
+							this.availableModels = [];
+							this.bridge.postModelsLoaded(this.availableModels);
+							this.availableModels = await this.loadModels(settings);
+							this.bridge.postModelsLoaded(this.availableModels);
+						}
 						await this.postState();
 						break;
 					}
 					case 'nimble/loadModels': {
 						const settings = await this.settingsService.getProviderConfigSettings();
-						const models = await this.provider.listModels({
-							host: settings.host,
-							model: settings.model,
-							apiKey: settings.apiKey,
-							headers: settings.apiKey
-								? { Authorization: `Bearer ${settings.apiKey}` }
-								: undefined,
-						});
+						const models = await this.loadModels(settings);
 						this.availableModels = models;
 						this.bridge.postModelsLoaded(models);
 						await this.postState(models);
@@ -118,6 +134,11 @@ export class NimbleWebviewController {
 				this.bridge.postError(error instanceof Error ? error.message : 'Unknown error');
 			}
 		});
+	}
+
+	private async loadModels(settings: ProviderSettings): Promise<ModelInfo[]> {
+		const provider = ProviderFactory.create(settings.provider);
+		return provider.listModels(ProviderFactory.createConfig(settings));
 	}
 
 	private async ensureChat(): Promise<void> {
@@ -152,7 +173,7 @@ export class NimbleWebviewController {
 		}
 	}
 
-	private async postState(modelsOverride?: Awaited<ReturnType<OllamaProvider['listModels']>>): Promise<void> {
+	private async postState(modelsOverride?: ModelInfo[]): Promise<void> {
 		const provider = await this.providerSettingsPromise;
 		const chats = this.chatRepository.listChats();
 		const activeChat = chats.find((chat) => chat.id === this.activeChatId) ?? null;
@@ -161,6 +182,7 @@ export class NimbleWebviewController {
 			chats,
 			activeChatId: activeChat?.id ?? null,
 			provider,
+			providers: this.settingsService.listProviders(),
 			availableModels,
 			status: {
 				isStreaming:

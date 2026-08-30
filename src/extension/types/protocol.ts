@@ -1,10 +1,11 @@
 import type { ChatMessage, ChatThread } from './chat';
-import type { ModelInfo, ProviderSettings } from './provider';
+import type { ModelInfo, ProviderMetadata, ProviderSettings } from './provider';
 
 export interface WebviewState {
 	chats: ChatThread[];
 	activeChatId: string | null;
 	provider: ProviderSettings;
+	providers: ProviderMetadata[];
 	availableModels: ModelInfo[];
 	status: {
 		isStreaming: boolean;
@@ -46,6 +47,7 @@ function isString(value: unknown): value is string {
 function isProviderSettings(value: unknown): value is ProviderSettings {
 	return (
 		isRecord(value) &&
+		isString(value.provider) &&
 		isString(value.host) &&
 		isString(value.model) &&
 		(value.apiKey === undefined || isString(value.apiKey)) &&

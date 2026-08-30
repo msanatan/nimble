@@ -26,9 +26,11 @@ const emptyState: WebviewState = {
 	chats: [],
 	activeChatId: null,
 	provider: {
-		host: 'http://127.0.0.1:11434',
+		provider: '',
+		host: '',
 		model: '',
 	},
+	providers: [],
 	availableModels: [],
 	status: {
 		isStreaming: false,
@@ -202,13 +204,33 @@ export function App() {
 						</div>
 						<div className="settingsFields">
 							<label>
-								<span>Ollama Host</span>
+								<span>Provider</span>
+								<select
+									value={state.provider.provider}
+									onChange={(event) =>
+										updateProvider({
+											...state.provider,
+											provider: event.target.value,
+											host: '',
+											model: '',
+										})
+									}
+								>
+									{state.providers.map((provider) => (
+										<option key={provider.id} value={provider.id}>
+											{provider.label}
+										</option>
+									))}
+								</select>
+							</label>
+							<label>
+								<span>Host</span>
 								<input
 									value={state.provider.host}
 									onChange={(event) =>
 										updateProvider({ ...state.provider, host: event.target.value })
 									}
-									placeholder="http://127.0.0.1:11434"
+									placeholder="Provider host"
 								/>
 							</label>
 							<label>
@@ -232,10 +254,10 @@ export function App() {
 								) : (
 									<input
 										value={state.provider.model}
-										onChange={(event) =>
-											updateProvider({ ...state.provider, model: event.target.value })
-										}
-										placeholder="qwen3:8b"
+									onChange={(event) =>
+										updateProvider({ ...state.provider, model: event.target.value })
+									}
+									placeholder="Model ID"
 									/>
 								)}
 							</label>

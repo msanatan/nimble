@@ -14,7 +14,7 @@ export function getWebviewHtml(
 		`style-src ${webview.cspSource} 'unsafe-inline'`,
 		`font-src ${webview.cspSource}`,
 		`script-src 'nonce-${nonce}'`,
-		`connect-src ${webview.cspSource} http://127.0.0.1:11434 http://localhost:11434`,
+		`connect-src ${webview.cspSource}`,
 	].join('; ');
 
 	return `<!DOCTYPE html>
