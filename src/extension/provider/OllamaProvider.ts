@@ -4,28 +4,10 @@ import type {
 	ModelProvider,
 	ProviderChatRequest,
 	ProviderConfig,
-	ProviderSettings,
 	ProviderStreamEvent,
 } from '../types/provider';
 
-const DEFAULT_HOST = 'http://127.0.0.1:11434';
-
-export function createProviderConfig(settings: ProviderSettings): ProviderConfig {
-	const headers = settings.apiKey
-		? { Authorization: `Bearer ${settings.apiKey}` }
-		: undefined;
-
-	return {
-		host: settings.host || DEFAULT_HOST,
-		model: settings.model,
-		apiKey: settings.apiKey,
-		headers,
-	};
-}
-
 export class OllamaProvider implements ModelProvider {
-	public readonly id = 'ollama';
-
 	public async listModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
 		signal?.throwIfAborted();
 		const client = this.createClient(config);
@@ -65,8 +47,11 @@ export class OllamaProvider implements ModelProvider {
 	}
 
 	private createClient(config: ProviderConfig): Ollama {
+		if (!config.host) {
+			throw new Error('Ollama host is not configured.');
+		}
 		return new Ollama({
-			host: config.host || DEFAULT_HOST,
+			host: config.host,
 			headers: config.headers,
 		});
 	}
