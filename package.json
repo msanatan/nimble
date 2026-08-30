@@ -81,6 +81,7 @@
     "url": "https://github.com/msanatan/nimble"
   },
   "dependencies": {
+    "@lmstudio/immer-with-plugins": "^10.1.1",
     "@lmstudio/sdk": "^1.5.0",
     "lucide-react": "^1.8.0",
     "marked": "^18.0.0",
