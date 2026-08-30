@@ -1,36 +1,18 @@
-import { Chat, LMStudioClient } from "@lmstudio/sdk";
+import { Chat, LMStudioClient } from '@lmstudio/sdk';
 import type {
     ModelInfo,
     ModelProvider,
     ProviderChatRequest,
     ProviderConfig,
-    ProviderSettings,
     ProviderStreamEvent,
 } from '../types/provider';
 
-const DEFAULT_HOST = 'http://127.0.0.1:1234';
-
-export function createProviderConfig(settings: ProviderSettings): ProviderConfig {
-    const headers = settings.apiKey
-        ? { Authorization: `Bearer ${settings.apiKey}` }
-        : undefined;
-
-    return {
-        host: settings.host || DEFAULT_HOST,
-        model: settings.model,
-        apiKey: settings.apiKey,
-        headers,
-    };
-}
-
-
 export class LMStudioProvider implements ModelProvider {
-    public readonly id = 'lmstudio';
-
     public async listModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
         signal?.throwIfAborted();
         const client = this.createClient(config);
-        const response = await client.system.listDownloadedModels();
+        const response = await client.system.listDownloadedModels('llm');
+        signal?.throwIfAborted();
         return response.map((model) => ({
             id: model.modelKey,
             label: model.displayName,
@@ -42,20 +24,42 @@ export class LMStudioProvider implements ModelProvider {
     public async *streamChat(
         request: ProviderChatRequest,
     ): AsyncIterable<ProviderStreamEvent> {
-        const client = this.createClient(request.config);
-        const model = await client.llm.model(request.config.model);
-        const chat = Chat.from(request.messages);
-        const prediction = model.respond(chat, {
-            onMessage: (message) => chat.append(message),
-        });
-        for await (const { content } of prediction) {
-            yield { type: 'delta', text: content };
+        try {
+            request.signal?.throwIfAborted();
+            const client = this.createClient(request.config);
+            const model = await client.llm.model(request.config.model);
+            const prediction = model.respond(Chat.from(request.messages), {
+                signal: request.signal,
+            });
+            for await (const { content } of prediction) {
+                if (content) {
+                    yield { type: 'delta', text: content };
+                }
+            }
+            request.signal?.throwIfAborted();
+            yield { type: 'done' };
+        } catch (error) {
+            if (request.signal?.aborted) {
+                throw request.signal.reason instanceof Error
+                    ? request.signal.reason
+                    : new DOMException('Generation cancelled.', 'AbortError');
+            }
+            const message = error instanceof Error ? error.message : 'Unknown error';
+            yield { type: 'error', message: `LM Studio error: ${message}` };
         }
     }
 
     private createClient(config: ProviderConfig): LMStudioClient {
-        return new LMStudioClient({
-            baseUrl: config.host || DEFAULT_HOST,
-        });
+        if (!config.host) {
+            throw new Error('LM Studio host is not configured.');
+        }
+        const baseUrl = new URL(config.host);
+        if (baseUrl.protocol === 'http:') {
+            baseUrl.protocol = 'ws:';
+        } else if (baseUrl.protocol === 'https:') {
+            baseUrl.protocol = 'wss:';
+        }
+
+        return new LMStudioClient({ baseUrl: baseUrl.toString().replace(/\/$/, '') });
     }
 }
