@@ -46,12 +46,17 @@
         "nimble.ollamaHost": {
           "type": "string",
           "default": "http://127.0.0.1:11434",
-          "description": "Default Ollama host for Nimble."
+          "description": "Default Ollama host"
+        },
+        "nimble.lmstudioHost": {
+          "type": "string",
+          "default": "http://127.0.0.1:1234/v1",
+          "description": "Default LM Studio host"
         },
         "nimble.defaultModel": {
           "type": "string",
           "default": "",
-          "description": "Default Ollama model used when the Nimble panel opens."
+          "description": "Default model (can be changed in-app)"
         }
       }
     }
