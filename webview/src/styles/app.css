@@ -340,6 +340,48 @@ textarea {
 	font-style: italic;
 }
 
+.toolCallBlock {
+	margin-top: 10px;
+	padding: 8px;
+	border: 1px solid var(--vscode-panel-border, transparent);
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--vscode-descriptionForeground) 7%, transparent);
+}
+
+.toolCallHeader {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 11px;
+}
+
+.toolCallHeader span,
+.toolCallOutcome > div {
+	color: var(--vscode-descriptionForeground);
+	text-transform: capitalize;
+}
+
+.toolCallBlock pre {
+	margin: 8px 0 0;
+	overflow: auto;
+	padding: 7px;
+	border-radius: 4px;
+	background: var(--vscode-textCodeBlock-background);
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.toolCallOutcome {
+	margin-top: 8px;
+	font-size: 11px;
+}
+
+.toolCallOutcome.error {
+	color: var(--vscode-errorForeground);
+}
+
 .jumpToLatestButton {
 	position: absolute;
 	left: 50%;

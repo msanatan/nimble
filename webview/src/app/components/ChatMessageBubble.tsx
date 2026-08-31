@@ -4,10 +4,13 @@ import {
 	ChatMessageRole,
 	ChatMessageStatus,
 	type ChatMessage,
+	type ToolCallRecord,
+	type TurnRecord,
 } from '../../../../src/extension/types/chat';
 
 interface ChatMessageBubbleProps {
 	message: ChatMessage;
+	turn?: TurnRecord;
 }
 
 const renderer = new Renderer();
@@ -24,7 +27,7 @@ const marked = new Marked({
 	renderer,
 });
 
-export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
+export function ChatMessageBubble({ message, turn }: ChatMessageBubbleProps) {
 	const hasReasoning = Boolean(message.reasoning?.trim());
 	const hasContent = Boolean(message.content.trim());
 
@@ -54,8 +57,38 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
 			) : !hasReasoning && message.status === ChatMessageStatus.PENDING ? (
 				<div className="generationPlaceholder">Generating…</div>
 			) : null}
+
+			{turn?.toolCalls.map((toolCall) => (
+				<ToolCallBlock key={toolCall.callId} toolCall={toolCall} />
+			))}
 		</article>
 	);
+}
+
+function ToolCallBlock({ toolCall }: { toolCall: ToolCallRecord }) {
+	const request = toolCall.arguments ?? toolCall.rawContent;
+	const outcome = toolCall.error ?? toolCall.result;
+	return (
+		<section className="toolCallBlock">
+			<div className="toolCallHeader">
+				<strong>{toolCall.toolName ?? 'Tool call'}</strong>
+				<span>{toolCall.status}</span>
+			</div>
+			{request !== undefined ? (
+				<pre>{formatToolValue(request)}</pre>
+			) : null}
+			{outcome !== undefined ? (
+				<div className={toolCall.error ? 'toolCallOutcome error' : 'toolCallOutcome'}>
+					<div>{toolCall.error ? 'Error' : 'Result'}</div>
+					<pre>{formatToolValue(outcome)}</pre>
+				</div>
+			) : null}
+		</section>
+	);
+}
+
+function formatToolValue(value: unknown): string {
+	return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
 }
 
 function ReasoningBlock({ reasoning, isStreaming }: { reasoning: string; isStreaming: boolean }) {

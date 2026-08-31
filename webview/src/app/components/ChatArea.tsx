@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
-import { ChatMessageRole, type ChatMessage } from '../../../../src/extension/types/chat';
+import {
+	ChatMessageRole,
+	type ChatMessage,
+	type TurnRecord,
+} from '../../../../src/extension/types/chat';
 import { ChatMessageBubble } from './ChatMessageBubble';
 
 interface ChatAreaProps {
 	chatId: string | null;
 	messages: ChatMessage[];
+	turns: TurnRecord[];
 	banner: string | null;
 }
 
 const BOTTOM_THRESHOLD = 32;
 
-export function ChatArea({ chatId, messages, banner }: ChatAreaProps) {
+export function ChatArea({ chatId, messages, turns, banner }: ChatAreaProps) {
 	const transcriptRef = useRef<HTMLDivElement | null>(null);
 	const followOutputRef = useRef(true);
 	const latestUserMessageIdRef = useRef<string | null>(null);
@@ -43,7 +48,7 @@ export function ChatArea({ chatId, messages, banner }: ChatAreaProps) {
 		if (followOutputRef.current) {
 			scrollToBottom(transcriptRef.current);
 		}
-	}, [messages]);
+	}, [messages, turns]);
 
 	useEffect(() => {
 		const transcript = transcriptRef.current;
@@ -74,7 +79,13 @@ export function ChatArea({ chatId, messages, banner }: ChatAreaProps) {
 			>
 				{messages.length ? (
 					messages.map((message) => (
-						<ChatMessageBubble key={message.id} message={message} />
+						<ChatMessageBubble
+							key={message.id}
+							message={message}
+							turn={message.turnId
+								? turns.find((entry) => entry.id === message.turnId)
+								: undefined}
+						/>
 					))
 				) : (
 					<div className="emptyState">

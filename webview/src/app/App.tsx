@@ -140,6 +140,7 @@ export function App() {
 				<ChatArea
 					chatId={activeChat?.id ?? null}
 					messages={visibleMessages}
+					turns={activeChat?.turns ?? []}
 					banner={banner}
 				/>
 			</div>

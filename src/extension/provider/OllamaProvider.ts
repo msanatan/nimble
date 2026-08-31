@@ -2,10 +2,11 @@ import {
 	Ollama,
 	type AbortableAsyncIterator,
 	type ChatResponse,
+	type Message,
 	type Tool,
 } from 'ollama';
 import type {
-	JsonValue,
+	JsonObject,
 	ModelInfo,
 	ModelCapabilities,
 	ModelProvider,
@@ -45,7 +46,7 @@ export class OllamaProvider implements ModelProvider {
 		const response = await client.chat({
 			model: request.config.model,
 			stream: true,
-			messages: request.messages,
+			messages: request.messages.map(toOllamaMessage),
 			tools: request.tools?.map(toOllamaTool),
 			options: {},
 		});
@@ -73,7 +74,7 @@ export class OllamaProvider implements ModelProvider {
 					const callId = `ollama-${toolCallIndex}`;
 					toolCallIndex += 1;
 					const toolName = toolCall.function.name;
-					const toolArguments = toolCall.function.arguments as JsonValue;
+					const toolArguments = toolCall.function.arguments as JsonObject;
 					const rawContent = JSON.stringify(toolArguments);
 					yield { type: 'toolCallStarted', callId, toolName };
 					if (rawContent) {
@@ -154,6 +155,29 @@ export class OllamaProvider implements ModelProvider {
 			headers: config.headers,
 		});
 	}
+}
+
+function toOllamaMessage(message: ProviderChatRequest['messages'][number]): Message {
+	if (message.role === 'assistant') {
+		return {
+			role: message.role,
+			content: message.content,
+			tool_calls: message.toolCalls?.map((toolCall) => ({
+				function: {
+					name: toolCall.toolName,
+					arguments: toolCall.arguments,
+				},
+			})),
+		};
+	}
+	if (message.role === 'tool') {
+		return {
+			role: message.role,
+			content: message.content,
+			tool_name: message.toolName,
+		};
+	}
+	return message;
 }
 
 function toOllamaTool(definition: ProviderToolDefinition): Tool {

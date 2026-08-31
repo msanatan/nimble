@@ -6,7 +6,13 @@ import { PromptAssembler } from '../extension/agent/PromptAssembler';
 import { ProviderFactory } from '../extension/provider/ProviderFactory';
 import { ChatRepository } from '../extension/storage/ChatRepository';
 import { ChatStorage, type StoredChatState } from '../extension/storage/ChatStorage';
-import { ChatMessageRole, ChatMessageStatus, type ChatThread } from '../extension/types/chat';
+import {
+	ChatMessageRole,
+	ChatMessageStatus,
+	ToolCallStatus,
+	TurnStatus,
+	type ChatThread,
+} from '../extension/types/chat';
 import { parseWebviewRequest } from '../extension/types/protocol';
 import type { ModelProvider, ProviderChatRequest, ProviderConfig } from '../extension/types/provider';
 
@@ -102,6 +108,7 @@ suite('Agent correctness tests', () => {
 			title: 'Test chat',
 			createdAt: '2026-01-01T00:00:00.000Z',
 			updatedAt: '2026-01-01T00:00:00.000Z',
+			turns: [],
 			messages: [
 				{
 					id: 'system-1',
@@ -170,9 +177,10 @@ suite('Agent correctness tests', () => {
 			model: 'test-model',
 		};
 
-		const firstTurn = agentLoop.runPrompt(chat.id, 'First', provider, config);
+		const preparedProvider = { providerId: 'test', provider, config };
+		const firstTurn = agentLoop.runPrompt(chat.id, 'First', preparedProvider);
 		await assert.rejects(
-			agentLoop.runPrompt(chat.id, 'Second', provider, config),
+			agentLoop.runPrompt(chat.id, 'Second', preparedProvider),
 			/A turn is already in progress/,
 		);
 		finishStream?.();
@@ -200,13 +208,100 @@ suite('Agent correctness tests', () => {
 			1,
 		);
 		const turnFinished = events.find((event) => event.type === 'turnFinished');
-		assert.strictEqual(turnFinished?.finishReason, 'stop');
-		assert.deepStrictEqual(turnFinished?.usage, {
+		assert.strictEqual(turnFinished?.turn.finishReason, 'stop');
+		assert.strictEqual(turnFinished?.turn.status, TurnStatus.COMPLETE);
+		assert.deepStrictEqual(turnFinished?.turn.usage, {
 			inputTokens: 4,
 			outputTokens: 2,
 			totalTokens: 6,
 			source: 'provider',
 		});
+	});
+
+	test('persists tool-call lifecycle data and reconstructs provider history', async () => {
+		const provider: ModelProvider = {
+			async listModels() {
+				return [];
+			},
+			async getModelCapabilities() {
+				return {
+					toolCalling: 'supported',
+					reasoning: 'unknown',
+					usageReporting: 'supported',
+				};
+			},
+			async *streamChat() {
+				yield { type: 'toolCallStarted', callId: 'call-1', toolName: 'readFile' } as const;
+				yield {
+					type: 'toolCallArgumentsDelta',
+					callId: 'call-1',
+					delta: '{"path":"README.md"}',
+				} as const;
+				yield {
+					type: 'toolCallCompleted',
+					callId: 'call-1',
+					toolName: 'readFile',
+					arguments: { path: 'README.md' },
+					rawContent: '{"path":"README.md"}',
+				} as const;
+				yield { type: 'finish', reason: 'toolCalls' } as const;
+			},
+		};
+		const repository = new ChatRepository();
+		const chat = repository.createChat('Be helpful.');
+		const events: AgentEvent[] = [];
+		const agentLoop = new AgentLoop(repository, (event) => events.push(event));
+
+		await agentLoop.runPrompt(chat.id, 'Read the README.', {
+			providerId: 'test',
+			provider,
+			config: { host: 'http://127.0.0.1', model: 'tool-model' },
+		});
+
+		const storedChat = repository.getChat(chat.id);
+		assert.ok(storedChat);
+		assert.strictEqual(storedChat.turns.length, 1);
+		const turn = storedChat.turns[0];
+		assert.strictEqual(turn.status, TurnStatus.AWAITING_TOOL);
+		assert.strictEqual(turn.providerId, 'test');
+		assert.strictEqual(turn.modelId, 'tool-model');
+		assert.strictEqual(turn.toolCalls[0].status, ToolCallStatus.AWAITING_APPROVAL);
+		assert.deepStrictEqual(turn.toolCalls[0].arguments, { path: 'README.md' });
+		assert.strictEqual(turn.toolCalls[0].rawContent, '{"path":"README.md"}');
+		assert.ok(storedChat.messages.every(
+			(message) => message.role === ChatMessageRole.SYSTEM || message.turnId === turn.id,
+		));
+		assert.strictEqual(
+			events.filter((event) => event.type === 'toolCallCompleted').length,
+			1,
+		);
+
+		repository.updateToolCall(chat.id, turn.id, 'call-1', {
+			approvalClassification: 'read',
+			approvalDecision: 'approved',
+			status: ToolCallStatus.COMPLETED,
+			startedAt: '2026-01-01T00:00:01.000Z',
+			completedAt: '2026-01-01T00:00:02.000Z',
+			result: '# Nimble',
+		});
+		const history = new PromptAssembler().assemble(storedChat);
+		assert.deepStrictEqual(history.slice(-2), [
+			{
+				role: 'assistant',
+				content: '',
+				toolCalls: [{
+					callId: 'call-1',
+					toolName: 'readFile',
+					arguments: { path: 'README.md' },
+				}],
+			},
+			{
+				role: 'tool',
+				content: '# Nimble',
+				callId: 'call-1',
+				toolName: 'readFile',
+			},
+		]);
 	});
 });
 

@@ -5,9 +5,11 @@ import {
 	type LLMPredictionStats,
 	type LLMPredictionStopReason,
 	type PredictionResult,
+	type ChatHistoryData,
+	type ChatMessageData,
 } from '@lmstudio/sdk';
 import type {
-	JsonValue,
+	JsonObject,
 	ModelCapabilities,
 	ModelInfo,
 	ModelProvider,
@@ -62,7 +64,7 @@ export class LMStudioProvider implements ModelProvider {
 				return;
 			}
 
-			const prediction = model.respond(Chat.from(request.messages), {
+			const prediction = model.respond(toLMStudioChat(request.messages), {
 				signal: request.signal,
 			});
 			for await (const { content, reasoningType } of prediction) {
@@ -111,7 +113,7 @@ export class LMStudioProvider implements ModelProvider {
 		};
 
 		void model.act(
-			Chat.from(request.messages),
+			toLMStudioChat(request.messages),
 			(request.tools ?? []).map(toLMStudioTool),
 			{
 				signal: request.signal,
@@ -146,7 +148,7 @@ export class LMStudioProvider implements ModelProvider {
 						type: 'toolCallCompleted',
 						callId: getCallId(callId),
 						toolName: toolCallRequest.name,
-						arguments: (toolCallRequest.arguments ?? {}) as JsonValue,
+						arguments: (toolCallRequest.arguments ?? {}) as JsonObject,
 						rawContent,
 					});
 				},
@@ -182,6 +184,45 @@ export class LMStudioProvider implements ModelProvider {
 
 		return new LMStudioClient({ baseUrl: baseUrl.toString().replace(/\/$/, '') });
 	}
+}
+
+function toLMStudioChat(messages: ProviderChatRequest['messages']): Chat {
+	const history: ChatHistoryData = {
+		messages: messages.map<ChatMessageData>((message) => {
+			if (message.role === 'assistant') {
+				return {
+					role: 'assistant',
+					content: [
+						...(message.content ? [{ type: 'text' as const, text: message.content }] : []),
+						...(message.toolCalls?.map((toolCall) => ({
+							type: 'toolCallRequest' as const,
+							toolCallRequest: {
+								id: toolCall.callId,
+								type: 'function' as const,
+								name: toolCall.toolName,
+								arguments: toolCall.arguments,
+							},
+						})) ?? []),
+					],
+				};
+			}
+			if (message.role === 'tool') {
+				return {
+					role: 'tool',
+					content: [{
+						type: 'toolCallResult',
+						content: message.content,
+						toolCallId: message.callId,
+					}],
+				};
+			}
+			return {
+				role: message.role,
+				content: [{ type: 'text', text: message.content }],
+			};
+		}),
+	};
+	return Chat.from(history);
 }
 
 function capabilitiesForModel(trainedForToolUse: boolean | undefined): ModelCapabilities {

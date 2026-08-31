@@ -56,10 +56,28 @@ export interface ProviderToolDefinition {
 	inputSchema: JsonObject;
 }
 
-export interface ProviderMessage {
-	role: 'system' | 'user' | 'assistant';
-	content: string;
+export interface ProviderToolCall {
+	callId: string;
+	toolName: string;
+	arguments: JsonObject;
 }
+
+export type ProviderMessage =
+	| {
+		role: 'system' | 'user';
+		content: string;
+	}
+	| {
+		role: 'assistant';
+		content: string;
+		toolCalls?: ProviderToolCall[];
+	}
+	| {
+		role: 'tool';
+		content: string;
+		callId: string;
+		toolName: string;
+	};
 
 export interface ProviderChatRequest {
 	config: ProviderConfig;
@@ -107,7 +125,7 @@ export type ProviderStreamEvent =
 		type: 'toolCallCompleted';
 		callId: string;
 		toolName: string;
-		arguments: JsonValue;
+		arguments: JsonObject;
 		rawContent?: string;
 	}
 	| {
@@ -130,6 +148,12 @@ export interface ModelProvider {
 		signal?: AbortSignal,
 	): Promise<ModelCapabilities>;
 	streamChat(request: ProviderChatRequest): AsyncIterable<ProviderStreamEvent>;
+}
+
+export interface PreparedProvider {
+	providerId: string;
+	provider: ModelProvider;
+	config: ProviderConfig;
 }
 
 export const UNKNOWN_MODEL_CAPABILITIES: ModelCapabilities = {

@@ -2,9 +2,18 @@ import {
 	ChatMessageRole,
 	ChatMessageStatus,
 	DEFAULT_CHAT_TITLE,
+	ToolCallStatus,
+	TurnStatus,
 	type ChatMessage,
 	type ChatThread,
+	type ToolCallRecord,
+	type TurnRecord,
 } from '../types/chat';
+import type {
+	JsonObject,
+	ProviderFinishReason,
+	ProviderUsage,
+} from '../types/provider';
 
 function createId(prefix: string): string {
 	return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -32,6 +41,7 @@ export class ChatRepository {
 			title: DEFAULT_CHAT_TITLE,
 			createdAt: timestamp,
 			updatedAt: timestamp,
+			turns: [],
 			messages: [{
 				id: createId('msg'),
 				role: ChatMessageRole.SYSTEM,
@@ -97,6 +107,130 @@ export class ChatRepository {
 		return message;
 	}
 
+	public createTurn(
+		chatId: string,
+		providerId: string,
+		modelId: string,
+	): TurnRecord {
+		const chat = this.requireChat(chatId);
+		const turn: TurnRecord = {
+			id: createId('turn'),
+			status: TurnStatus.PENDING,
+			startedAt: new Date().toISOString(),
+			providerId,
+			modelId,
+			messageIds: [],
+			toolCalls: [],
+		};
+		chat.turns.push(turn);
+		this.touchChat(chat);
+		return turn;
+	}
+
+	public setTurnMessageIds(
+		chatId: string,
+		turnId: string,
+		messageIds: string[],
+	): TurnRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		turn.messageIds = [...messageIds];
+		this.touchChat(chat);
+		return turn;
+	}
+
+	public startToolCall(
+		chatId: string,
+		turnId: string,
+		callId: string,
+		toolName?: string,
+	): ToolCallRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		const existing = turn.toolCalls.find((entry) => entry.callId === callId);
+		if (existing) {
+			existing.toolName ??= toolName;
+			return existing;
+		}
+
+		const toolCall: ToolCallRecord = {
+			callId,
+			toolName,
+			approvalClassification: 'unknown',
+			status: ToolCallStatus.GENERATING,
+			requestedAt: new Date().toISOString(),
+		};
+		turn.toolCalls.push(toolCall);
+		this.touchChat(chat);
+		return toolCall;
+	}
+
+	public appendToolCallArguments(
+		chatId: string,
+		turnId: string,
+		callId: string,
+		delta: string,
+	): ToolCallRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		const toolCall = this.requireToolCall(turn, callId);
+		toolCall.rawContent = `${toolCall.rawContent ?? ''}${delta}`;
+		this.touchChat(chat);
+		return toolCall;
+	}
+
+	public completeToolCallRequest(
+		chatId: string,
+		turnId: string,
+		callId: string,
+		toolName: string,
+		args: JsonObject,
+		rawContent?: string,
+	): ToolCallRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		const toolCall = this.requireToolCall(turn, callId);
+		toolCall.toolName = toolName;
+		toolCall.arguments = structuredClone(args);
+		toolCall.rawContent = rawContent ?? toolCall.rawContent;
+		toolCall.status = ToolCallStatus.AWAITING_APPROVAL;
+		this.touchChat(chat);
+		return toolCall;
+	}
+
+	public updateToolCall(
+		chatId: string,
+		turnId: string,
+		callId: string,
+		update: Partial<Omit<ToolCallRecord, 'callId' | 'requestedAt'>>,
+	): ToolCallRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		const toolCall = this.requireToolCall(turn, callId);
+		Object.assign(toolCall, structuredClone(update));
+		this.touchChat(chat);
+		return toolCall;
+	}
+
+	public finishTurn(
+		chatId: string,
+		turnId: string,
+		status: TurnStatus,
+		finishReason: ProviderFinishReason,
+		usage?: ProviderUsage,
+	): TurnRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		turn.status = status;
+		turn.finishReason = finishReason;
+		turn.usage = usage;
+		if (status !== TurnStatus.PENDING && status !== TurnStatus.AWAITING_TOOL) {
+			turn.completedAt = new Date().toISOString();
+		}
+		this.touchChat(chat);
+		return turn;
+	}
+
 	private requireChat(chatId: string): ChatThread {
 		const chat = this.chats.get(chatId);
 		if (!chat) {
@@ -104,6 +238,22 @@ export class ChatRepository {
 		}
 
 		return chat;
+	}
+
+	private requireTurn(chat: ChatThread, turnId: string): TurnRecord {
+		const turn = chat.turns.find((entry) => entry.id === turnId);
+		if (!turn) {
+			throw new Error(`Turn not found: ${turnId}`);
+		}
+		return turn;
+	}
+
+	private requireToolCall(turn: TurnRecord, callId: string): ToolCallRecord {
+		const toolCall = turn.toolCalls.find((entry) => entry.callId === callId);
+		if (!toolCall) {
+			throw new Error(`Tool call not found: ${callId}`);
+		}
+		return toolCall;
 	}
 
 	private touchChat(chat: ChatThread, titleSource?: string): void {

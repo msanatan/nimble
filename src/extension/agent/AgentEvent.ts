@@ -1,5 +1,4 @@
-import type { ChatMessage } from '../types/chat';
-import type { ProviderFinishReason, ProviderUsage } from '../types/provider';
+import type { ChatMessage, ToolCallRecord, TurnRecord } from '../types/chat';
 
 export type AgentEvent =
 	| {
@@ -10,16 +9,22 @@ export type AgentEvent =
 	| {
 		type: 'turnStarted';
 		chatId: string;
+		turn: TurnRecord;
 		userMessageId: string;
 		assistantMessageId: string;
+	}
+	| {
+		type: 'toolCallStarted' | 'toolCallArgumentsUpdated' | 'toolCallCompleted';
+		chatId: string;
+		turn: TurnRecord;
+		toolCall: ToolCallRecord;
 	}
 	| {
 		type: 'turnFinished';
 		chatId: string;
 		messageId: string;
 		status: ChatMessage['status'];
-		finishReason: ProviderFinishReason;
-		usage?: ProviderUsage;
+		turn: TurnRecord;
 	}
 	| {
 		type: 'turnFailed';

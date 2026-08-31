@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatThread } from './chat';
+import type { ChatMessage, ChatThread, TurnRecord } from './chat';
 import type { ModelInfo, ProviderMetadata, ProviderSettings } from './provider';
 
 export interface WebviewState {
@@ -29,6 +29,7 @@ export type WebviewEvent =
 	| { type: 'nimble/chatDeleted'; chatId: string; activeChatId: string | null }
 	| { type: 'nimble/chatSelected'; chatId: string }
 	| { type: 'nimble/messagePatched'; chatId: string; message: ChatMessage }
+	| { type: 'nimble/turnPatched'; chatId: string; turn: TurnRecord }
 	| { type: 'nimble/turnFinished'; chatId: string; messageId: string; status: ChatMessage['status'] }
 	| { type: 'nimble/modelsLoaded'; models: ModelInfo[] }
 	| { type: 'nimble/providerUpdated'; provider: ProviderSettings }

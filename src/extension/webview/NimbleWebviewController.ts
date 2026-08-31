@@ -87,8 +87,7 @@ export class NimbleWebviewController {
 						await this.agentLoop.runPrompt(
 							message.chatId,
 							message.prompt,
-							preparedProvider.provider,
-							preparedProvider.config,
+							preparedProvider,
 						);
 						await this.postState();
 						break;
@@ -131,9 +130,22 @@ export class NimbleWebviewController {
 				this.bridge.postMessagePatched(event.chatId, event.message);
 				break;
 			case 'turnStarted':
+				this.bridge.postTurnPatched(event.chatId, event.turn);
+				this.checkpointChats();
+				break;
+			case 'toolCallStarted':
+				this.bridge.postTurnPatched(event.chatId, event.turn);
+				this.checkpointChats();
+				break;
+			case 'toolCallArgumentsUpdated':
+				this.bridge.postTurnPatched(event.chatId, event.turn);
+				break;
+			case 'toolCallCompleted':
+				this.bridge.postTurnPatched(event.chatId, event.turn);
 				this.checkpointChats();
 				break;
 			case 'turnFinished':
+				this.bridge.postTurnPatched(event.chatId, event.turn);
 				this.bridge.postTurnFinished(
 					event.chatId,
 					event.messageId,

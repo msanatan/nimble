@@ -1,5 +1,6 @@
 import type {
 	ModelProvider,
+	PreparedProvider,
 	ProviderConfig,
 	ProviderMetadata,
 	ProviderSettings,
@@ -16,11 +17,6 @@ interface ProviderRegistration extends ProviderMetadata {
 export interface ProviderDefaults {
 	host: string;
 	model: string;
-}
-
-export interface PreparedProvider {
-	provider: ModelProvider;
-	config: ProviderConfig;
 }
 
 const PROVIDERS: ProviderRegistration[] = [
@@ -55,6 +51,7 @@ export class ProviderFactory {
 			: undefined;
 
 		return {
+			providerId: settings.provider,
 			provider: this.getRegistration(settings.provider).create(),
 			config: {
 				host: settings.host,

@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../types/chat';
+import type { ChatMessage, TurnRecord } from '../types/chat';
 import type { ModelInfo, ProviderSettings } from '../types/provider';
 import type { WebviewEvent, WebviewState } from '../types/protocol';
 import type { ChatThread } from '../types/chat';
@@ -26,6 +26,10 @@ export class WebviewBridge {
 
 	public postMessagePatched(chatId: string, message: ChatMessage): void {
 		void this.post({ type: 'nimble/messagePatched', chatId, message });
+	}
+
+	public postTurnPatched(chatId: string, turn: TurnRecord): void {
+		void this.post({ type: 'nimble/turnPatched', chatId, turn });
 	}
 
 	public postTurnFinished(

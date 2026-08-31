@@ -1,10 +1,9 @@
 import type { AgentEventSink } from './AgentEvent';
 import { PromptAssembler } from './PromptAssembler';
 import type { ChatRepository } from '../storage/ChatRepository';
-import { ChatMessageRole, ChatMessageStatus } from '../types/chat';
+import { ChatMessageRole, ChatMessageStatus, TurnStatus } from '../types/chat';
 import type {
-	ModelProvider,
-	ProviderConfig,
+	PreparedProvider,
 	ProviderFinishReason,
 	ProviderUsage,
 } from '../types/provider';
@@ -21,8 +20,7 @@ export class AgentLoop {
 	public async runPrompt(
 		chatId: string,
 		prompt: string,
-		provider: ModelProvider,
-		providerConfig: ProviderConfig,
+		preparedProvider: PreparedProvider,
 	): Promise<void> {
 		if (this.activeControllers.has(chatId)) {
 			throw new Error(`A turn is already in progress for chat: ${chatId}`);
@@ -33,9 +31,12 @@ export class AgentLoop {
 			throw new Error(`Chat not found: ${chatId}`);
 		}
 
+		const { providerId, provider, config } = preparedProvider;
+		const turn = this.chatRepository.createTurn(chatId, providerId, config.model);
 		const userMessage = this.chatRepository.appendMessage(chatId, {
 			role: ChatMessageRole.USER,
 			content: prompt,
+			turnId: turn.id,
 			status: ChatMessageStatus.COMPLETE,
 		});
 		this.emit({ type: 'messagePatched', chatId, message: userMessage });
@@ -43,12 +44,18 @@ export class AgentLoop {
 		const assistantMessage = this.chatRepository.appendMessage(chatId, {
 			role: ChatMessageRole.ASSISTANT,
 			content: '',
+			turnId: turn.id,
 			status: ChatMessageStatus.PENDING,
 		});
+		this.chatRepository.setTurnMessageIds(chatId, turn.id, [
+			userMessage.id,
+			assistantMessage.id,
+		]);
 		this.emit({ type: 'messagePatched', chatId, message: assistantMessage });
 		this.emit({
 			type: 'turnStarted',
 			chatId,
+			turn,
 			userMessageId: userMessage.id,
 			assistantMessageId: assistantMessage.id,
 		});
@@ -63,7 +70,7 @@ export class AgentLoop {
 		try {
 			const messages = this.promptAssembler.assemble(chat);
 			for await (const event of provider.streamChat({
-				config: providerConfig,
+				config,
 				messages,
 				signal: abortController.signal,
 			})) {
@@ -81,6 +88,38 @@ export class AgentLoop {
 						reasoning: assistantReasoning,
 					});
 					this.emit({ type: 'messagePatched', chatId, message: updated });
+				}
+
+				if (event.type === 'toolCallStarted') {
+					const toolCall = this.chatRepository.startToolCall(
+						chatId,
+						turn.id,
+						event.callId,
+						event.toolName,
+					);
+					this.emit({ type: 'toolCallStarted', chatId, turn, toolCall });
+				}
+
+				if (event.type === 'toolCallArgumentsDelta') {
+					const toolCall = this.chatRepository.appendToolCallArguments(
+						chatId,
+						turn.id,
+						event.callId,
+						event.delta,
+					);
+					this.emit({ type: 'toolCallArgumentsUpdated', chatId, turn, toolCall });
+				}
+
+				if (event.type === 'toolCallCompleted') {
+					const toolCall = this.chatRepository.completeToolCallRequest(
+						chatId,
+						turn.id,
+						event.callId,
+						event.toolName,
+						event.arguments,
+						event.rawContent,
+					);
+					this.emit({ type: 'toolCallCompleted', chatId, turn, toolCall });
 				}
 
 				if (event.type === 'error') {
@@ -106,14 +145,22 @@ export class AgentLoop {
 			const completed = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
 				status: ChatMessageStatus.COMPLETE,
 			});
+			const completedTurn = this.chatRepository.finishTurn(
+				chatId,
+				turn.id,
+				turn.toolCalls.length > 0 || finishReason === 'toolCalls'
+					? TurnStatus.AWAITING_TOOL
+					: TurnStatus.COMPLETE,
+				finishReason,
+				usage,
+			);
 			this.emit({ type: 'messagePatched', chatId, message: completed });
 			this.emit({
 				type: 'turnFinished',
 				chatId,
 				messageId: assistantMessage.id,
 				status: completed.status,
-				finishReason,
-				usage,
+				turn: completedTurn,
 			});
 		} catch (error) {
 			const isAbort = error instanceof Error && error.name === 'AbortError';
@@ -128,14 +175,20 @@ export class AgentLoop {
 						: assistantContent,
 				status,
 			});
+			const failedTurn = this.chatRepository.finishTurn(
+				chatId,
+				turn.id,
+				isAbort ? TurnStatus.CANCELLED : TurnStatus.ERROR,
+				isAbort ? 'cancelled' : 'error',
+				usage,
+			);
 			this.emit({ type: 'messagePatched', chatId, message: updated });
 			this.emit({
 				type: 'turnFinished',
 				chatId,
 				messageId: assistantMessage.id,
 				status: updated.status,
-				finishReason: isAbort ? 'cancelled' : 'error',
-				usage,
+				turn: failedTurn,
 			});
 			if (!isAbort) {
 				this.emit({

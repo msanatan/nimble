@@ -49,6 +49,18 @@ export function reduceWebviewEvent(current: WebviewState, event: WebviewEvent): 
 						: chat,
 				),
 			};
+		case 'nimble/turnPatched':
+			return {
+				...current,
+				chats: current.chats.map((chat) =>
+					chat.id === event.chatId
+						? {
+							...chat,
+							turns: upsertTurn(chat.turns, event.turn),
+						}
+						: chat,
+				),
+			};
 		case 'nimble/turnFinished':
 			return current;
 		case 'nimble/modelsLoaded':
@@ -71,6 +83,18 @@ export function reduceWebviewEvent(current: WebviewState, event: WebviewEvent): 
 				},
 			};
 	}
+}
+
+function upsertTurn(
+	chatTurns: ChatThread['turns'],
+	nextTurn: ChatThread['turns'][number],
+) {
+	const existing = chatTurns.find((turn) => turn.id === nextTurn.id);
+	if (!existing) {
+		return [...chatTurns, nextTurn];
+	}
+
+	return chatTurns.map((turn) => (turn.id === nextTurn.id ? nextTurn : turn));
 }
 
 function upsertMessage(
