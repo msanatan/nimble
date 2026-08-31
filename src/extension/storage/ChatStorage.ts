@@ -1,8 +1,11 @@
 import * as vscode from 'vscode';
 import type { ChatThread } from '../types/chat';
 
-const CHATS_STORAGE_KEY = 'nimble.chats';
-const ACTIVE_CHAT_STORAGE_KEY = 'nimble.activeChatId';
+const CHAT_STATE_STORAGE_KEY = 'nimble.chatState';
+const EMPTY_CHAT_STATE: StoredChatState = {
+	chats: [],
+	activeChatId: null,
+};
 
 export interface StoredChatState {
 	chats: ChatThread[];
@@ -10,19 +13,33 @@ export interface StoredChatState {
 }
 
 export class ChatStorage {
+	private pendingState: StoredChatState | undefined;
+	private saveLoop: Promise<void> | undefined;
+
 	public constructor(private readonly context: vscode.ExtensionContext) {}
 
 	public load(): StoredChatState {
-		return {
-			chats: this.context.workspaceState.get<ChatThread[]>(CHATS_STORAGE_KEY, []),
-			activeChatId: this.context.workspaceState.get<string | null>(ACTIVE_CHAT_STORAGE_KEY, null),
-		};
+		return this.context.workspaceState.get<StoredChatState>(
+			CHAT_STATE_STORAGE_KEY,
+			EMPTY_CHAT_STATE,
+		);
 	}
 
-	public async save(state: StoredChatState): Promise<void> {
-		await Promise.all([
-			this.context.workspaceState.update(CHATS_STORAGE_KEY, state.chats),
-			this.context.workspaceState.update(ACTIVE_CHAT_STORAGE_KEY, state.activeChatId),
-		]);
+	public save(state: StoredChatState): Promise<void> {
+		this.pendingState = structuredClone(state);
+		this.saveLoop ??= this.drainSaves();
+		return this.saveLoop;
+	}
+
+	private async drainSaves(): Promise<void> {
+		try {
+			while (this.pendingState) {
+				const state = this.pendingState;
+				this.pendingState = undefined;
+				await this.context.workspaceState.update(CHAT_STATE_STORAGE_KEY, state);
+			}
+		} finally {
+			this.saveLoop = undefined;
+		}
 	}
 }

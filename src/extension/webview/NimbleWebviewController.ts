@@ -40,9 +40,6 @@ export class NimbleWebviewController {
 		);
 
 		this.activeChatId = storedState.activeChatId;
-		this.chatRepository.setOnDidChange((chats) => {
-			void this.persistChats(chats);
-		});
 
 		this.webview.options = {
 			enableScripts: true,
@@ -133,17 +130,29 @@ export class NimbleWebviewController {
 			case 'messagePatched':
 				this.bridge.postMessagePatched(event.chatId, event.message);
 				break;
+			case 'turnStarted':
+				this.checkpointChats();
+				break;
 			case 'turnFinished':
 				this.bridge.postTurnFinished(
 					event.chatId,
 					event.messageId,
 					event.status,
 				);
+				this.checkpointChats();
 				break;
 			case 'turnFailed':
 				void vscode.window.showErrorMessage(event.message);
 				break;
 		}
+	}
+
+	private checkpointChats(): void {
+		void this.persistChats(this.chatRepository.listChats()).catch((error) => {
+			this.bridge.postError(
+				`Failed to save chats: ${error instanceof Error ? error.message : 'Unknown error'}`,
+			);
+		});
 	}
 
 	private async loadModels(settings: ProviderSettings): Promise<ModelInfo[]> {

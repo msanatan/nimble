@@ -1,9 +1,11 @@
 import * as assert from 'assert';
+import type * as vscode from 'vscode';
 import type { AgentEvent } from '../extension/agent/AgentEvent';
 import { AgentLoop } from '../extension/agent/AgentLoop';
 import { PromptAssembler } from '../extension/agent/PromptAssembler';
 import { ProviderFactory } from '../extension/provider/ProviderFactory';
 import { ChatRepository } from '../extension/storage/ChatRepository';
+import { ChatStorage, type StoredChatState } from '../extension/storage/ChatStorage';
 import { ChatMessageRole, ChatMessageStatus, type ChatThread } from '../extension/types/chat';
 import { parseWebviewRequest } from '../extension/types/protocol';
 import type { ModelProvider, ProviderChatRequest, ProviderConfig } from '../extension/types/provider';
@@ -46,6 +48,50 @@ suite('Provider factory tests', () => {
 			host: 'http://127.0.0.1:1234',
 			model: '',
 		});
+	});
+});
+
+suite('Chat storage tests', () => {
+	test('serializes snapshot writes and skips superseded pending states', async () => {
+		let releaseFirstWrite: (() => void) | undefined;
+		const firstWriteBlocked = new Promise<void>((resolve) => {
+			releaseFirstWrite = resolve;
+		});
+		const writes: Array<{ key: string; state: StoredChatState }> = [];
+		const values = new Map<string, unknown>();
+		const context = {
+			workspaceState: {
+				get<T>(key: string, defaultValue?: T): T | undefined {
+					return (values.has(key) ? values.get(key) : defaultValue) as T | undefined;
+				},
+				async update(key: string, value: StoredChatState): Promise<void> {
+					writes.push({ key, state: value });
+					if (writes.length === 1) {
+						await firstWriteBlocked;
+					}
+					values.set(key, value);
+				},
+			},
+		} as unknown as vscode.ExtensionContext;
+		const storage = new ChatStorage(context);
+		const first = createStoredChatState('first');
+		const superseded = createStoredChatState('superseded');
+		const latest = createStoredChatState('latest');
+
+		const firstSave = storage.save(first);
+		const supersededSave = storage.save(superseded);
+		const latestSave = storage.save(latest);
+		releaseFirstWrite?.();
+		await Promise.all([firstSave, supersededSave, latestSave]);
+
+		assert.deepStrictEqual(
+			writes.map(({ key, state }) => ({ key, activeChatId: state.activeChatId })),
+			[
+				{ key: 'nimble.chatState', activeChatId: 'first' },
+				{ key: 'nimble.chatState', activeChatId: 'latest' },
+			],
+		);
+		assert.deepStrictEqual(storage.load(), latest);
 	});
 });
 
@@ -123,8 +169,19 @@ suite('Agent correctness tests', () => {
 			['First'],
 		);
 		assert.strictEqual(
+			events.filter((event) => event.type === 'turnStarted').length,
+			1,
+		);
+		assert.strictEqual(
 			events.filter((event) => event.type === 'turnFinished').length,
 			1,
 		);
 	});
 });
+
+function createStoredChatState(activeChatId: string): StoredChatState {
+	return {
+		chats: [],
+		activeChatId,
+	};
+}

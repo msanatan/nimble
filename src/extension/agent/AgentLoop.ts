@@ -41,6 +41,12 @@ export class AgentLoop {
 			status: ChatMessageStatus.PENDING,
 		});
 		this.emit({ type: 'messagePatched', chatId, message: assistantMessage });
+		this.emit({
+			type: 'turnStarted',
+			chatId,
+			userMessageId: userMessage.id,
+			assistantMessageId: assistantMessage.id,
+		});
 
 		const abortController = new AbortController();
 		this.activeControllers.set(chatId, abortController);

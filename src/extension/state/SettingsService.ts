@@ -3,7 +3,6 @@ import { ProviderFactory } from '../provider/ProviderFactory';
 import type { ProviderMetadata, ProviderSettings } from '../types/provider';
 
 const PROVIDER_SETTINGS_KEY = 'nimble.provider';
-const LEGACY_PROVIDER_API_KEY_SECRET_KEY = 'nimble.provider.apiKey';
 
 export class SettingsService {
 	public constructor(private readonly context: vscode.ExtensionContext) {}
@@ -35,7 +34,6 @@ export class SettingsService {
 				await this.context.secrets.store(secretKey, trimmedApiKey);
 			} else {
 				await this.context.secrets.delete(secretKey);
-				await this.context.secrets.delete(LEGACY_PROVIDER_API_KEY_SECRET_KEY);
 			}
 		}
 
@@ -74,18 +72,7 @@ export class SettingsService {
 	}
 
 	private async getApiKey(providerId: string): Promise<string | undefined> {
-		const secretKey = this.getApiKeySecretKey(providerId);
-		const apiKey = await this.context.secrets.get(secretKey);
-		if (apiKey) {
-			return apiKey;
-		}
-
-		const legacyApiKey = await this.context.secrets.get(LEGACY_PROVIDER_API_KEY_SECRET_KEY);
-		if (legacyApiKey) {
-			await this.context.secrets.store(secretKey, legacyApiKey);
-			await this.context.secrets.delete(LEGACY_PROVIDER_API_KEY_SECRET_KEY);
-		}
-		return legacyApiKey;
+		return this.context.secrets.get(this.getApiKeySecretKey(providerId));
 	}
 
 	private getApiKeySecretKey(providerId: string): string {

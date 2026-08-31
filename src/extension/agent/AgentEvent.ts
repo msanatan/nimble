@@ -7,6 +7,12 @@ export type AgentEvent =
 		message: ChatMessage;
 	}
 	| {
+		type: 'turnStarted';
+		chatId: string;
+		userMessageId: string;
+		assistantMessageId: string;
+	}
+	| {
 		type: 'turnFinished';
 		chatId: string;
 		messageId: string;

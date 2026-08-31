@@ -12,16 +12,11 @@ function createId(prefix: string): string {
 
 export class ChatRepository {
 	private readonly chats = new Map<string, ChatThread>();
-	private onDidChange?: (chats: ChatThread[]) => void;
 
 	public constructor(initialChats: ChatThread[] = []) {
 		for (const chat of initialChats) {
 			this.chats.set(chat.id, structuredClone(chat));
 		}
-	}
-
-	public setOnDidChange(listener: (chats: ChatThread[]) => void): void {
-		this.onDidChange = listener;
 	}
 
 	public listChats(): ChatThread[] {
@@ -46,7 +41,6 @@ export class ChatRepository {
 			}],
 		};
 		this.chats.set(chat.id, chat);
-		this.emitChange();
 		return chat;
 	}
 
@@ -61,10 +55,6 @@ export class ChatRepository {
 			changed = true;
 		}
 
-		if (changed) {
-			this.emitChange();
-		}
-
 		return changed;
 	}
 
@@ -73,11 +63,7 @@ export class ChatRepository {
 	}
 
 	public deleteChat(chatId: string): boolean {
-		const deleted = this.chats.delete(chatId);
-		if (deleted) {
-			this.emitChange();
-		}
-		return deleted;
+		return this.chats.delete(chatId);
 	}
 
 	public appendMessage(
@@ -92,7 +78,6 @@ export class ChatRepository {
 		};
 		chat.messages.push(entry);
 		this.touchChat(chat, entry.content);
-		this.emitChange();
 		return entry;
 	}
 
@@ -109,7 +94,6 @@ export class ChatRepository {
 
 		Object.assign(message, update);
 		this.touchChat(chat);
-		this.emitChange();
 		return message;
 	}
 
@@ -127,10 +111,6 @@ export class ChatRepository {
 		if (chat.title === DEFAULT_CHAT_TITLE && titleSource && chat.messages.length > 1) {
 			chat.title = titleSource.slice(0, 48) || DEFAULT_CHAT_TITLE;
 		}
-	}
-
-	private emitChange(): void {
-		this.onDidChange?.(this.listChats());
 	}
 
 	private withSystemMessage(chat: ChatThread, systemPrompt: string): ChatThread {
