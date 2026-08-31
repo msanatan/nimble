@@ -5,7 +5,7 @@ import { PromptAssembler } from '../extension/agent/PromptAssembler';
 import { ChatRepository } from '../extension/storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus, type ChatThread } from '../extension/types/chat';
 import { parseWebviewRequest } from '../extension/types/protocol';
-import type { ModelProvider, ProviderChatRequest, ProviderSettings } from '../extension/types/provider';
+import type { ModelProvider, ProviderChatRequest, ProviderConfig } from '../extension/types/provider';
 
 suite('Protocol Tests', () => {
 	test('accepts a valid submit prompt message', () => {
@@ -70,6 +70,7 @@ suite('Agent correctness tests', () => {
 
 	test('rejects a second turn while the same chat is pending', async () => {
 		let finishStream: (() => void) | undefined;
+		let receivedRequest: ProviderChatRequest | undefined;
 		const streamFinished = new Promise<void>((resolve) => {
 			finishStream = resolve;
 		});
@@ -77,7 +78,8 @@ suite('Agent correctness tests', () => {
 			async listModels() {
 				return [];
 			},
-			async *streamChat(_request: ProviderChatRequest) {
+			async *streamChat(request: ProviderChatRequest) {
+				receivedRequest = request;
 				await streamFinished;
 				yield { type: 'done' } as const;
 			},
@@ -85,21 +87,21 @@ suite('Agent correctness tests', () => {
 		const repository = new ChatRepository();
 		const chat = repository.createChat('Be helpful.');
 		const events: AgentEvent[] = [];
-		const agentLoop = new AgentLoop(repository, provider, (event) => events.push(event));
-		const settings: ProviderSettings = {
-			provider: 'test',
+		const agentLoop = new AgentLoop(repository, (event) => events.push(event));
+		const config: ProviderConfig = {
 			host: 'http://127.0.0.1',
 			model: 'test-model',
 		};
 
-		const firstTurn = agentLoop.runPrompt(chat.id, 'First', settings);
+		const firstTurn = agentLoop.runPrompt(chat.id, 'First', provider, config);
 		await assert.rejects(
-			agentLoop.runPrompt(chat.id, 'Second', settings),
+			agentLoop.runPrompt(chat.id, 'Second', provider, config),
 			/A turn is already in progress/,
 		);
 		finishStream?.();
 		await firstTurn;
 
+		assert.strictEqual(receivedRequest?.config, config);
 		assert.deepStrictEqual(
 			repository.getChat(chat.id)?.messages
 				.filter((message) => message.role === ChatMessageRole.USER)

@@ -9,14 +9,13 @@ import { SettingsService } from '../state/SettingsService';
 import { ProviderFactory } from '../provider/ProviderFactory';
 import { WebviewBridge } from './WebviewBridge';
 import { getWebviewHtml } from './getWebviewHtml';
-import type { ModelInfo, ModelProvider, ProviderSettings } from '../types/provider';
+import type { ModelInfo, ProviderSettings } from '../types/provider';
 
 export class NimbleWebviewController {
 	private readonly chatStorage: ChatStorage;
 	private readonly chatRepository: ChatRepository;
 	private readonly systemPromptPromise: Promise<string>;
 	private readonly settingsService: SettingsService;
-	private provider: ModelProvider;
 	private readonly bridge: WebviewBridge;
 	private readonly agentLoop: AgentLoop;
 	private activeChatId: string | null = null;
@@ -35,20 +34,11 @@ export class NimbleWebviewController {
 		this.providerSettingsPromise = this.settingsService.getProviderSettings();
 		this.bridge = new WebviewBridge((message) => this.webview.postMessage(message));
 
-		this.provider = ProviderFactory.create(ProviderFactory.defaultProviderId);
 		this.agentLoop = new AgentLoop(
 			this.chatRepository,
-			this.provider,
 			(event) => this.handleAgentEvent(event),
 		);
 
-		this.providerSettingsPromise.then((settings) => {
-			this.provider = ProviderFactory.create(settings.provider);
-			this.agentLoop.setProvider(this.provider);
-		}).catch(() => {
-			this.provider = ProviderFactory.create(ProviderFactory.defaultProviderId);
-			this.agentLoop.setProvider(this.provider);
-		});
 		this.activeChatId = storedState.activeChatId;
 		this.chatRepository.setOnDidChange((chats) => {
 			void this.persistChats(chats);
@@ -96,12 +86,12 @@ export class NimbleWebviewController {
 					case 'nimble/submitPrompt': {
 						await this.ensureChat();
 						const providerSettings = await this.settingsService.getProviderConfigSettings();
-						this.provider = ProviderFactory.create(providerSettings.provider);
-						this.agentLoop.setProvider(this.provider);
+						const preparedProvider = ProviderFactory.prepare(providerSettings);
 						await this.agentLoop.runPrompt(
 							message.chatId,
 							message.prompt,
-							providerSettings,
+							preparedProvider.provider,
+							preparedProvider.config,
 						);
 						await this.postState();
 						break;
@@ -113,8 +103,6 @@ export class NimbleWebviewController {
 						const previousSettings = await this.providerSettingsPromise;
 						const settings = await this.settingsService.updateProviderSettings(message.provider);
 						this.providerSettingsPromise = Promise.resolve(settings);
-						this.provider = ProviderFactory.create(settings.provider);
-						this.agentLoop.setProvider(this.provider);
 						this.bridge.postProviderUpdated(settings);
 						if (settings.provider !== previousSettings.provider) {
 							this.availableModels = [];
@@ -159,8 +147,8 @@ export class NimbleWebviewController {
 	}
 
 	private async loadModels(settings: ProviderSettings): Promise<ModelInfo[]> {
-		const provider = ProviderFactory.create(settings.provider);
-		return provider.listModels(ProviderFactory.createConfig(settings));
+		const { provider, config } = ProviderFactory.prepare(settings);
+		return provider.listModels(config);
 	}
 
 	private async ensureChat(): Promise<void> {

@@ -1,9 +1,8 @@
 import type { AgentEventSink } from './AgentEvent';
 import { PromptAssembler } from './PromptAssembler';
-import { ProviderFactory } from '../provider/ProviderFactory';
 import type { ChatRepository } from '../storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus } from '../types/chat';
-import type { ModelProvider, ProviderSettings } from '../types/provider';
+import type { ModelProvider, ProviderConfig } from '../types/provider';
 
 export class AgentLoop {
 	private readonly promptAssembler = new PromptAssembler();
@@ -11,15 +10,15 @@ export class AgentLoop {
 
 	public constructor(
 		private readonly chatRepository: ChatRepository,
-		private provider: ModelProvider,
 		private readonly emit: AgentEventSink,
 	) {}
 
-	public setProvider(provider: ModelProvider): void {
-		this.provider = provider;
-	}
-
-	public async runPrompt(chatId: string, prompt: string, providerSettings: ProviderSettings): Promise<void> {
+	public async runPrompt(
+		chatId: string,
+		prompt: string,
+		provider: ModelProvider,
+		providerConfig: ProviderConfig,
+	): Promise<void> {
 		if (this.activeControllers.has(chatId)) {
 			throw new Error(`A turn is already in progress for chat: ${chatId}`);
 		}
@@ -50,8 +49,8 @@ export class AgentLoop {
 
 		try {
 			const messages = this.promptAssembler.assemble(chat);
-			for await (const event of this.provider.streamChat({
-				config: ProviderFactory.createConfig(providerSettings),
+			for await (const event of provider.streamChat({
+				config: providerConfig,
 				messages,
 				signal: abortController.signal,
 			})) {

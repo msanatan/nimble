@@ -8,10 +8,10 @@ export function registerTestConnectionCommand(
 	return vscode.commands.registerCommand('nimble.testConnection', async () => {
 		const settingsService = new SettingsService(context);
 		const settings = await settingsService.getProviderConfigSettings();
-		const provider = ProviderFactory.create(settings.provider);
+		const { provider, config } = ProviderFactory.prepare(settings);
 		const metadata = settingsService.listProviders().find(({ id }) => id === settings.provider);
 		const providerLabel = metadata?.label ?? settings.provider;
-		const models = await provider.listModels(ProviderFactory.createConfig(settings));
+		const models = await provider.listModels(config);
 
 		vscode.window.showInformationMessage(
 			models.length > 0

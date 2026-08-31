@@ -12,6 +12,11 @@ interface ProviderRegistration extends ProviderMetadata {
 	create: () => ModelProvider;
 }
 
+export interface PreparedProvider {
+	provider: ModelProvider;
+	config: ProviderConfig;
+}
+
 const PROVIDERS: ProviderRegistration[] = [
 	{
 		id: 'ollama',
@@ -36,20 +41,19 @@ export class ProviderFactory {
 		return provider.id;
 	}
 
-	public static create(providerId: string): ModelProvider {
-		return this.getRegistration(providerId).create();
-	}
-
-	public static createConfig(settings: ProviderSettings): ProviderConfig {
+	public static prepare(settings: ProviderSettings): PreparedProvider {
 		const headers = settings.apiKey
 			? { Authorization: `Bearer ${settings.apiKey}` }
 			: undefined;
 
 		return {
-			host: settings.host,
-			model: settings.model,
-			apiKey: settings.apiKey,
-			headers,
+			provider: this.getRegistration(settings.provider).create(),
+			config: {
+				host: settings.host,
+				model: settings.model,
+				apiKey: settings.apiKey,
+				headers,
+			},
 		};
 	}
 

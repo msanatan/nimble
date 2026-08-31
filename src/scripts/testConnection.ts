@@ -59,7 +59,6 @@ async function testConnection(
 		?? await getConfiguredHost(providerId);
 	const model = getString(args, 'model') ?? process.env.NIMBLE_MODEL ?? '';
 	const apiKey = getString(args, 'api-key') ?? process.env.NIMBLE_API_KEY;
-	const provider = ProviderFactory.create(providerId);
 	const metadata = ProviderFactory.listProviders().find(({ id }) => id === providerId);
 
 	if (!host) {
@@ -67,12 +66,13 @@ async function testConnection(
 	}
 
 	console.info(`Connecting to ${metadata?.label ?? providerId} at ${host}...`);
-	const models = await provider.listModels(ProviderFactory.createConfig({
+	const { provider, config } = ProviderFactory.prepare({
 		provider: providerId,
 		host,
 		model,
 		apiKey,
-	}));
+	});
+	const models = await provider.listModels(config);
 
 	console.info(`Connected. Found ${models.length} model${models.length === 1 ? '' : 's'}.`);
 	for (const modelInfo of models) {
