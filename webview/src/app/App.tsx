@@ -130,7 +130,11 @@ export function App() {
 					/>
 				) : null}
 
-				<ChatArea messages={visibleMessages} banner={banner} />
+				<ChatArea
+					chatId={activeChat?.id ?? null}
+					messages={visibleMessages}
+					banner={banner}
+				/>
 			</div>
 
 			<ChatComposer

@@ -18,6 +18,7 @@ export interface ChatMessage {
 	id: string;
 	role: ChatMessageRole;
 	content: string;
+	reasoning?: string;
 	status: ChatMessageStatus;
 	createdAt: string;
 }

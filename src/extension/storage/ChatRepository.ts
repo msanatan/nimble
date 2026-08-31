@@ -99,7 +99,7 @@ export class ChatRepository {
 	public updateMessage(
 		chatId: string,
 		messageId: string,
-		update: Partial<Pick<ChatMessage, 'content' | 'status'>>,
+		update: Partial<Pick<ChatMessage, 'content' | 'reasoning' | 'status'>>,
 	): ChatMessage {
 		const chat = this.requireChat(chatId);
 		const message = chat.messages.find((entry) => entry.id === messageId);

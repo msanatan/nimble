@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Marked, Renderer } from 'marked';
 import {
 	ChatMessageRole,
@@ -24,22 +25,54 @@ const marked = new Marked({
 });
 
 export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
+	const hasReasoning = Boolean(message.reasoning?.trim());
+	const hasContent = Boolean(message.content.trim());
+
 	return (
 		<article className={`bubble ${message.role}`}>
 			<header>
 				<span>{getMessageRoleLabel(message.role)}</span>
 				<small>{message.status}</small>
 			</header>
+			{hasReasoning ? (
+				<ReasoningBlock
+					reasoning={message.reasoning ?? ''}
+					isStreaming={message.status === ChatMessageStatus.PENDING}
+				/>
+			) : null}
+
+			{hasContent ? (
+				<section className={hasReasoning ? 'responseBlock' : undefined}>
+					{hasReasoning ? <div className="messageSectionLabel">Response</div> : null}
+					<div
+						className="markdownBody"
+						dangerouslySetInnerHTML={{
+							__html: renderMarkdown(message.content),
+						}}
+					/>
+				</section>
+			) : !hasReasoning && message.status === ChatMessageStatus.PENDING ? (
+				<div className="generationPlaceholder">Generating…</div>
+			) : null}
+		</article>
+	);
+}
+
+function ReasoningBlock({ reasoning, isStreaming }: { reasoning: string; isStreaming: boolean }) {
+	const [isOpen, setIsOpen] = useState(isStreaming);
+
+	return (
+		<details
+			className="reasoningBlock"
+			open={isOpen}
+			onToggle={(event) => setIsOpen(event.currentTarget.open)}
+		>
+			<summary>Thinking</summary>
 			<div
 				className="markdownBody"
-				dangerouslySetInnerHTML={{
-					__html: renderMarkdown(
-						message.content
-							|| (message.status === ChatMessageStatus.PENDING ? 'Thinking…' : ''),
-					),
-				}}
+				dangerouslySetInnerHTML={{ __html: renderMarkdown(reasoning) }}
 			/>
-		</article>
+		</details>
 	);
 }
 

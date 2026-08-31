@@ -43,6 +43,7 @@ export class AgentLoop {
 		const abortController = new AbortController();
 		this.activeControllers.set(chatId, abortController);
 		let assistantContent = '';
+		let assistantReasoning = '';
 
 		try {
 			const messages = this.promptAssembler.assemble(chat, prompt);
@@ -57,6 +58,14 @@ export class AgentLoop {
 						content: assistantContent,
 					});
 					this.bridge.postStreamDelta(chatId, assistantMessage.id, event.text);
+					this.bridge.postMessagePatched(chatId, updated);
+				}
+
+				if (event.type === 'reasoningDelta' && event.text) {
+					assistantReasoning += event.text;
+					const updated = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
+						reasoning: assistantReasoning,
+					});
 					this.bridge.postMessagePatched(chatId, updated);
 				}
 

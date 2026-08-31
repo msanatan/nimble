@@ -31,8 +31,13 @@ export class LMStudioProvider implements ModelProvider {
             const prediction = model.respond(Chat.from(request.messages), {
                 signal: request.signal,
             });
-            for await (const { content } of prediction) {
-                if (content) {
+            for await (const { content, reasoningType } of prediction) {
+                if (!content) {
+                    continue;
+                }
+                if (reasoningType === 'reasoning') {
+                    yield { type: 'reasoningDelta', text: content };
+                } else if (reasoningType === 'none') {
                     yield { type: 'delta', text: content };
                 }
             }

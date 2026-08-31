@@ -48,6 +48,10 @@ export type ProviderStreamEvent =
 		text: string;
 	}
 	| {
+		type: 'reasoningDelta';
+		text: string;
+	}
+	| {
 		type: 'done';
 	}
 	| {

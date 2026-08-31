@@ -28,12 +28,19 @@ export class OllamaProvider implements ModelProvider {
 			messages: request.messages,
 			options: {},
 		});
-		const iterator = response as AbortableAsyncIterator<{ message?: { content?: string } }>;
+		const iterator = response as AbortableAsyncIterator<{
+			message?: { content?: string; thinking?: string };
+		}>;
 		const abort = () => iterator.abort();
 		request.signal?.addEventListener('abort', abort, { once: true });
 
 		try {
 			for await (const part of iterator) {
+				const thinking = part.message?.thinking ?? '';
+				if (thinking) {
+					yield { type: 'reasoningDelta', text: thinking };
+				}
+
 				const text = part.message?.content ?? '';
 				if (text) {
 					yield { type: 'delta', text };
