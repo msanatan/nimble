@@ -1,22 +1,6 @@
 # Nimble
 
-Nimble is a desktop-only VS Code extension that hosts a minimal coding agent inside an editor webview. The current implementation delivers the first end-to-end slice from the implementation plan:
-
-- open a React panel inside VS Code
-- configure an Ollama host and model
-- submit prompts through a typed bridge
-- stream assistant output back into the transcript
-- cancel an in-flight turn
-
-## Commands
-
-- `Nimble: Open Panel`
-- `Nimble: Test Ollama Connection`
-
-## Settings
-
-- `nimble.ollamaHost`: default Ollama host, defaults to `http://127.0.0.1:11434`
-- `nimble.defaultModel`: default model loaded into the Nimble panel
+Nimble is a minimal coding agent that's a VS Code extension. It's primarily for local LLM providers.
 
 ## System Prompt
 
@@ -60,18 +44,6 @@ npm run package:vsix
 
 This runs the production build and then packages the extension with `vsce`.
 
-## Current Scope
+## Contributions
 
-Implemented now:
-
-- extension/webview split
-- typed message protocol with runtime validation on inbound webview requests
-- in-memory chat threads
-- Ollama model listing and streaming chat
-- cancellation with `AbortController`
-
-Planned next:
-
-- workspace-backed persistence
-- tool execution and approvals
-- compaction and richer agent state
+I didn't create this with outside interest in mind, but feel free to submit PRs for improvements. Any major design changes just reach out about it first.
