@@ -121,8 +121,6 @@ function getMessageRoleLabel(role: ChatMessageRole): string {
 			return 'Nimble';
 		case ChatMessageRole.SYSTEM:
 			return 'System';
-		case ChatMessageRole.TOOL:
-			return 'Tool';
 	}
 }
 

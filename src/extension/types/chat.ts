@@ -18,7 +18,6 @@ export enum ChatMessageRole {
 	SYSTEM = 'system',
 	USER = 'user',
 	ASSISTANT = 'assistant',
-	TOOL = 'tool',
 }
 
 export enum TurnStatus {
@@ -76,15 +75,29 @@ export interface TurnRecord {
 	usage?: ProviderUsage;
 }
 
-export interface ChatMessage {
+interface ChatMessageBase {
 	id: string;
-	role: ChatMessageRole;
 	content: string;
 	reasoning?: string;
-	turnId?: string;
 	status: ChatMessageStatus;
 	createdAt: string;
 }
+
+export interface SystemChatMessage extends ChatMessageBase {
+	role: ChatMessageRole.SYSTEM;
+	turnId?: never;
+}
+
+export interface TurnChatMessage extends ChatMessageBase {
+	role: ChatMessageRole.USER | ChatMessageRole.ASSISTANT;
+	turnId: string;
+}
+
+export type ChatMessage = SystemChatMessage | TurnChatMessage;
+
+export type NewChatMessage =
+	| Omit<SystemChatMessage, 'id' | 'createdAt'>
+	| Omit<TurnChatMessage, 'id' | 'createdAt'>;
 
 export interface ChatThread {
 	id: string;

@@ -37,8 +37,6 @@ export class PromptAssembler {
 							toolCalls,
 						}, ...(turn?.toolCalls.flatMap(toolResultMessage) ?? [])];
 					}
-					case ChatMessageRole.TOOL:
-						return [];
 				}
 			});
 	}

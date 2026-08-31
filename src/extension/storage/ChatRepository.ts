@@ -6,6 +6,7 @@ import {
 	TurnStatus,
 	type ChatMessage,
 	type ChatThread,
+	type NewChatMessage,
 	type ToolCallRecord,
 	type TurnRecord,
 } from '../types/chat';
@@ -78,7 +79,7 @@ export class ChatRepository {
 
 	public appendMessage(
 		chatId: string,
-		message: Omit<ChatMessage, 'id' | 'createdAt'>,
+		message: NewChatMessage,
 	): ChatMessage {
 		const chat = this.requireChat(chatId);
 		const entry: ChatMessage = {

@@ -121,6 +121,7 @@ suite('Agent correctness tests', () => {
 					id: 'user-1',
 					role: ChatMessageRole.USER,
 					content: 'Explain this code.',
+					turnId: 'turn-1',
 					status: ChatMessageStatus.COMPLETE,
 					createdAt: '2026-01-01T00:00:01.000Z',
 				},
