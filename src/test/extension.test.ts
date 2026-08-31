@@ -138,10 +138,27 @@ suite('Agent correctness tests', () => {
 			async listModels() {
 				return [];
 			},
+			async getModelCapabilities() {
+				return {
+					toolCalling: 'unknown',
+					reasoning: 'unknown',
+					usageReporting: 'supported',
+				};
+			},
 			async *streamChat(request: ProviderChatRequest) {
 				receivedRequest = request;
 				await streamFinished;
-				yield { type: 'done' } as const;
+				yield { type: 'textDelta', text: 'Hello' } as const;
+				yield {
+					type: 'usage',
+					usage: {
+						inputTokens: 4,
+						outputTokens: 2,
+						totalTokens: 6,
+						source: 'provider',
+					},
+				} as const;
+				yield { type: 'finish', reason: 'stop' } as const;
 			},
 		};
 		const repository = new ChatRepository();
@@ -169,6 +186,12 @@ suite('Agent correctness tests', () => {
 			['First'],
 		);
 		assert.strictEqual(
+			repository.getChat(chat.id)?.messages.find(
+				(message) => message.role === ChatMessageRole.ASSISTANT,
+			)?.content,
+			'Hello',
+		);
+		assert.strictEqual(
 			events.filter((event) => event.type === 'turnStarted').length,
 			1,
 		);
@@ -176,6 +199,14 @@ suite('Agent correctness tests', () => {
 			events.filter((event) => event.type === 'turnFinished').length,
 			1,
 		);
+		const turnFinished = events.find((event) => event.type === 'turnFinished');
+		assert.strictEqual(turnFinished?.finishReason, 'stop');
+		assert.deepStrictEqual(turnFinished?.usage, {
+			inputTokens: 4,
+			outputTokens: 2,
+			totalTokens: 6,
+			source: 'provider',
+		});
 	});
 });
 

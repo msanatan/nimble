@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import type {
-	ModelInfo,
-	ProviderMetadata,
-	ProviderSettings,
+import {
+	UNKNOWN_MODEL_CAPABILITIES,
+	type ModelInfo,
+	type ProviderMetadata,
+	type ProviderSettings,
 } from '../../../../src/extension/types/provider';
 
 interface SettingsDrawerProps {
@@ -30,6 +31,7 @@ export function SettingsDrawer({
 			options.unshift({
 				id: provider.model,
 				label: provider.model,
+				capabilities: UNKNOWN_MODEL_CAPABILITIES,
 			});
 		}
 		return options;

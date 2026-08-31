@@ -24,11 +24,36 @@ export interface ProviderConfig {
 	headers?: Record<string, string>;
 }
 
+export type CapabilitySupport = 'supported' | 'unsupported' | 'unknown';
+
+export interface ModelCapabilities {
+	toolCalling: CapabilitySupport;
+	reasoning: CapabilitySupport;
+	usageReporting: CapabilitySupport;
+}
+
 export interface ModelInfo {
 	id: string;
 	label: string;
+	capabilities: ModelCapabilities;
 	format?: string;
 	maxContextLength?: number;
+}
+
+export type JsonValue =
+	| null
+	| boolean
+	| number
+	| string
+	| JsonValue[]
+	| { [key: string]: JsonValue };
+
+export type JsonObject = { [key: string]: JsonValue };
+
+export interface ProviderToolDefinition {
+	name: string;
+	description: string;
+	inputSchema: JsonObject;
 }
 
 export interface ProviderMessage {
@@ -39,12 +64,29 @@ export interface ProviderMessage {
 export interface ProviderChatRequest {
 	config: ProviderConfig;
 	messages: ProviderMessage[];
+	tools?: ProviderToolDefinition[];
 	signal?: AbortSignal;
 }
 
+export interface ProviderUsage {
+	inputTokens?: number;
+	outputTokens?: number;
+	cachedInputTokens?: number;
+	totalTokens?: number;
+	source: 'provider' | 'estimated';
+}
+
+export type ProviderFinishReason =
+	| 'stop'
+	| 'length'
+	| 'toolCalls'
+	| 'cancelled'
+	| 'error'
+	| 'unknown';
+
 export type ProviderStreamEvent =
 	| {
-		type: 'delta';
+		type: 'textDelta';
 		text: string;
 	}
 	| {
@@ -52,7 +94,29 @@ export type ProviderStreamEvent =
 		text: string;
 	}
 	| {
-		type: 'done';
+		type: 'toolCallStarted';
+		callId: string;
+		toolName?: string;
+	}
+	| {
+		type: 'toolCallArgumentsDelta';
+		callId: string;
+		delta: string;
+	}
+	| {
+		type: 'toolCallCompleted';
+		callId: string;
+		toolName: string;
+		arguments: JsonValue;
+		rawContent?: string;
+	}
+	| {
+		type: 'usage';
+		usage: ProviderUsage;
+	}
+	| {
+		type: 'finish';
+		reason: ProviderFinishReason;
 	}
 	| {
 		type: 'error';
@@ -61,5 +125,15 @@ export type ProviderStreamEvent =
 
 export interface ModelProvider {
 	listModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]>;
+	getModelCapabilities(
+		config: ProviderConfig,
+		signal?: AbortSignal,
+	): Promise<ModelCapabilities>;
 	streamChat(request: ProviderChatRequest): AsyncIterable<ProviderStreamEvent>;
 }
+
+export const UNKNOWN_MODEL_CAPABILITIES: ModelCapabilities = {
+	toolCalling: 'unknown',
+	reasoning: 'unknown',
+	usageReporting: 'unknown',
+};

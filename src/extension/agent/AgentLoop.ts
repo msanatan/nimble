@@ -2,7 +2,12 @@ import type { AgentEventSink } from './AgentEvent';
 import { PromptAssembler } from './PromptAssembler';
 import type { ChatRepository } from '../storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus } from '../types/chat';
-import type { ModelProvider, ProviderConfig } from '../types/provider';
+import type {
+	ModelProvider,
+	ProviderConfig,
+	ProviderFinishReason,
+	ProviderUsage,
+} from '../types/provider';
 
 export class AgentLoop {
 	private readonly promptAssembler = new PromptAssembler();
@@ -52,6 +57,8 @@ export class AgentLoop {
 		this.activeControllers.set(chatId, abortController);
 		let assistantContent = '';
 		let assistantReasoning = '';
+		let finishReason: ProviderFinishReason = 'unknown';
+		let usage: ProviderUsage | undefined;
 
 		try {
 			const messages = this.promptAssembler.assemble(chat);
@@ -60,7 +67,7 @@ export class AgentLoop {
 				messages,
 				signal: abortController.signal,
 			})) {
-				if (event.type === 'delta' && event.text) {
+				if (event.type === 'textDelta' && event.text) {
 					assistantContent += event.text;
 					const updated = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
 						content: assistantContent,
@@ -79,6 +86,21 @@ export class AgentLoop {
 				if (event.type === 'error') {
 					throw new Error(event.message);
 				}
+
+				if (event.type === 'usage') {
+					usage = event.usage;
+				}
+
+				if (event.type === 'finish') {
+					finishReason = event.reason;
+				}
+			}
+
+			if (finishReason === 'cancelled') {
+				throw new DOMException('Generation cancelled.', 'AbortError');
+			}
+			if (finishReason === 'error') {
+				throw new Error('The provider failed to complete the generation.');
 			}
 
 			const completed = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
@@ -90,6 +112,8 @@ export class AgentLoop {
 				chatId,
 				messageId: assistantMessage.id,
 				status: completed.status,
+				finishReason,
+				usage,
 			});
 		} catch (error) {
 			const isAbort = error instanceof Error && error.name === 'AbortError';
@@ -110,6 +134,8 @@ export class AgentLoop {
 				chatId,
 				messageId: assistantMessage.id,
 				status: updated.status,
+				finishReason: isAbort ? 'cancelled' : 'error',
+				usage,
 			});
 			if (!isAbort) {
 				this.emit({

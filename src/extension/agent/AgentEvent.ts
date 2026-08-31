@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../types/chat';
+import type { ProviderFinishReason, ProviderUsage } from '../types/provider';
 
 export type AgentEvent =
 	| {
@@ -17,6 +18,8 @@ export type AgentEvent =
 		chatId: string;
 		messageId: string;
 		status: ChatMessage['status'];
+		finishReason: ProviderFinishReason;
+		usage?: ProviderUsage;
 	}
 	| {
 		type: 'turnFailed';
