@@ -15,11 +15,12 @@ export class SettingsService {
 	public async getProviderSettings(): Promise<ProviderSettings> {
 		const stored = this.context.globalState.get<ProviderSettings>(PROVIDER_SETTINGS_KEY);
 		const provider = this.resolveProviderId(stored?.provider);
+		const defaults = ProviderFactory.getDefaults(provider);
 		const apiKey = await this.getApiKey(provider);
 		return this.toPublicSettings({
 			provider,
-			host: stored?.host?.trim() || this.getConfiguredHost(provider),
-			model: stored?.model ?? this.getConfiguredModel(),
+			host: stored?.host?.trim() || defaults.host,
+			model: stored?.model ?? defaults.model,
 			models: stored?.models,
 			hosts: stored?.hosts,
 		}, apiKey);
@@ -44,17 +45,18 @@ export class SettingsService {
 		const hosts = { ...stored?.hosts };
 		let host = settings.host.trim();
 		let model = settings.model.trim();
+		const defaults = ProviderFactory.getDefaults(provider);
 
 		if (stored && provider !== previousProvider) {
 			models[previousProvider] = stored.model;
 			hosts[previousProvider] = stored.host;
-			host = hosts[provider] || this.getConfiguredHost(provider);
-			model = models[provider] || '';
+			host = hosts[provider] || defaults.host;
+			model = models[provider] ?? defaults.model;
 		}
 
 		const normalized: ProviderSettings = {
 			provider,
-			host: host || this.getConfiguredHost(provider),
+			host: host || defaults.host,
 			model,
 			models,
 			hosts,
@@ -94,15 +96,6 @@ export class SettingsService {
 		return providerId && ProviderFactory.has(providerId)
 			? providerId
 			: ProviderFactory.defaultProviderId;
-	}
-
-	private getConfiguredHost(providerId: string): string {
-		const configurationKey = ProviderFactory.getHostConfigurationKey(providerId);
-		return vscode.workspace.getConfiguration('nimble').get<string>(configurationKey, '').trim();
-	}
-
-	private getConfiguredModel(): string {
-		return vscode.workspace.getConfiguration('nimble').get<string>('defaultModel', '').trim();
 	}
 
 	private toPublicSettings(settings: ProviderSettings, apiKey: string | undefined): ProviderSettings {

@@ -39,26 +39,6 @@
           "name": "Chat"
         }
       ]
-    },
-    "configuration": {
-      "title": "Nimble",
-      "properties": {
-        "nimble.ollamaHost": {
-          "type": "string",
-          "default": "http://127.0.0.1:11434",
-          "description": "Default Ollama host"
-        },
-        "nimble.lmstudioHost": {
-          "type": "string",
-          "default": "http://127.0.0.1:1234",
-          "description": "Default LM Studio host"
-        },
-        "nimble.defaultModel": {
-          "type": "string",
-          "default": "",
-          "description": "Default model (can be changed in-app)"
-        }
-      }
     }
   },
   "scripts": {

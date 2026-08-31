@@ -1,14 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { ProviderFactory } from '../extension/provider/ProviderFactory';
-
-interface PackageManifest {
-	contributes?: {
-		configuration?: {
-			properties?: Record<string, { default?: unknown }>;
-		};
-	};
-}
 
 void main().catch((error: unknown) => {
 	console.error(error instanceof Error ? error.message : error);
@@ -54,10 +44,11 @@ async function testConnection(
 		throw new Error(`Unknown provider "${providerId}". Available providers: ${supported}`);
 	}
 
+	const defaults = ProviderFactory.getDefaults(providerId);
 	const host = getString(args, 'host')
 		?? process.env.NIMBLE_HOST
-		?? await getConfiguredHost(providerId);
-	const model = getString(args, 'model') ?? process.env.NIMBLE_MODEL ?? '';
+		?? defaults.host;
+	const model = getString(args, 'model') ?? process.env.NIMBLE_MODEL ?? defaults.model;
 	const apiKey = getString(args, 'api-key') ?? process.env.NIMBLE_API_KEY;
 	const metadata = ProviderFactory.listProviders().find(({ id }) => id === providerId);
 
@@ -78,14 +69,6 @@ async function testConnection(
 	for (const modelInfo of models) {
 		console.info(`- ${modelInfo.label} (${modelInfo.id})`);
 	}
-}
-
-async function getConfiguredHost(providerId: string): Promise<string> {
-	const packagePath = resolve(__dirname, '../../package.json');
-	const manifest = JSON.parse(await readFile(packagePath, 'utf8')) as PackageManifest;
-	const configurationKey = ProviderFactory.getHostConfigurationKey(providerId);
-	const value = manifest.contributes?.configuration?.properties?.[`nimble.${configurationKey}`]?.default;
-	return typeof value === 'string' ? value : '';
 }
 
 function parseArgs(values: string[]): Map<string, string | true> {
@@ -122,7 +105,7 @@ function printUsage(): void {
 
 Options:
   --provider <id>  Test only this provider (defaults to all registered providers)
-  --host <url>     Provider host (defaults to its package.json configuration)
+  --host <url>     Provider host (defaults to its provider registration)
   --model <id>     Optional model ID
   --api-key <key>  Optional API key
   --help           Show this help

@@ -2,6 +2,7 @@ import * as assert from 'assert';
 import type { AgentEvent } from '../extension/agent/AgentEvent';
 import { AgentLoop } from '../extension/agent/AgentLoop';
 import { PromptAssembler } from '../extension/agent/PromptAssembler';
+import { ProviderFactory } from '../extension/provider/ProviderFactory';
 import { ChatRepository } from '../extension/storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus, type ChatThread } from '../extension/types/chat';
 import { parseWebviewRequest } from '../extension/types/protocol';
@@ -32,6 +33,19 @@ suite('Protocol Tests', () => {
 		});
 
 		assert.strictEqual(message, null);
+	});
+});
+
+suite('Provider factory tests', () => {
+	test('owns the built-in provider defaults', () => {
+		assert.deepStrictEqual(ProviderFactory.getDefaults('ollama'), {
+			host: 'http://127.0.0.1:11434',
+			model: '',
+		});
+		assert.deepStrictEqual(ProviderFactory.getDefaults('lmstudio'), {
+			host: 'http://127.0.0.1:1234',
+			model: '',
+		});
 	});
 });
 

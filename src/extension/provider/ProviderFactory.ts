@@ -8,8 +8,14 @@ import { OllamaProvider } from './OllamaProvider';
 import { LMStudioProvider } from './LMStudioProvider';
 
 interface ProviderRegistration extends ProviderMetadata {
-	hostConfigurationKey: string;
+	defaultHost: string;
+	defaultModel: string;
 	create: () => ModelProvider;
+}
+
+export interface ProviderDefaults {
+	host: string;
+	model: string;
 }
 
 export interface PreparedProvider {
@@ -21,13 +27,15 @@ const PROVIDERS: ProviderRegistration[] = [
 	{
 		id: 'ollama',
 		label: 'Ollama',
-		hostConfigurationKey: 'ollamaHost',
+		defaultHost: 'http://127.0.0.1:11434',
+		defaultModel: '',
 		create: () => new OllamaProvider(),
 	},
 	{
 		id: 'lmstudio',
 		label: 'LM Studio',
-		hostConfigurationKey: 'lmstudioHost',
+		defaultHost: 'http://127.0.0.1:1234',
+		defaultModel: '',
 		create: () => new LMStudioProvider(),
 	},
 ];
@@ -57,8 +65,12 @@ export class ProviderFactory {
 		};
 	}
 
-	public static getHostConfigurationKey(providerId: string): string {
-		return this.getRegistration(providerId).hostConfigurationKey;
+	public static getDefaults(providerId: string): ProviderDefaults {
+		const registration = this.getRegistration(providerId);
+		return {
+			host: registration.defaultHost,
+			model: registration.defaultModel,
+		};
 	}
 
 	public static has(providerId: string): boolean {
