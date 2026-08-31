@@ -21,6 +21,10 @@ export class AgentLoop {
 	}
 
 	public async runPrompt(chatId: string, prompt: string, providerSettings: ProviderSettings): Promise<void> {
+		if (this.activeControllers.has(chatId)) {
+			throw new Error(`A turn is already in progress for chat: ${chatId}`);
+		}
+
 		const chat = this.chatRepository.getChat(chatId);
 		if (!chat) {
 			throw new Error(`Chat not found: ${chatId}`);
@@ -46,7 +50,7 @@ export class AgentLoop {
 		let assistantReasoning = '';
 
 		try {
-			const messages = this.promptAssembler.assemble(chat, prompt);
+			const messages = this.promptAssembler.assemble(chat);
 			for await (const event of this.provider.streamChat({
 				config: ProviderFactory.createConfig(providerSettings),
 				messages,
@@ -57,7 +61,6 @@ export class AgentLoop {
 					const updated = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
 						content: assistantContent,
 					});
-					this.bridge.postStreamDelta(chatId, assistantMessage.id, event.text);
 					this.bridge.postMessagePatched(chatId, updated);
 				}
 

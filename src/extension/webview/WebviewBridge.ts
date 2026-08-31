@@ -28,10 +28,6 @@ export class WebviewBridge {
 		void this.post({ type: 'nimble/messagePatched', chatId, message });
 	}
 
-	public postStreamDelta(chatId: string, messageId: string, delta: string): void {
-		void this.post({ type: 'nimble/streamDelta', chatId, messageId, delta });
-	}
-
 	public postTurnFinished(
 		chatId: string,
 		messageId: string,

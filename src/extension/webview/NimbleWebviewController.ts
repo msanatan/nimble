@@ -3,7 +3,6 @@ import { AgentLoop } from '../agent/AgentLoop';
 import { SystemPromptService } from '../agent/SystemPromptService';
 import { ChatRepository } from '../storage/ChatRepository';
 import { ChatStorage } from '../storage/ChatStorage';
-import { ChatMessageStatus } from '../types/chat';
 import { parseWebviewRequest, type WebviewState } from '../types/protocol';
 import { SettingsService } from '../state/SettingsService';
 import { ProviderFactory } from '../provider/ProviderFactory';
@@ -176,19 +175,17 @@ export class NimbleWebviewController {
 	private async postState(modelsOverride?: ModelInfo[]): Promise<void> {
 		const provider = await this.providerSettingsPromise;
 		const chats = this.chatRepository.listChats();
-		const activeChat = chats.find((chat) => chat.id === this.activeChatId) ?? null;
+		const activeChatId = chats.some((chat) => chat.id === this.activeChatId)
+			? this.activeChatId
+			: null;
 		const availableModels = modelsOverride ?? this.availableModels;
 		const state: WebviewState = {
 			chats,
-			activeChatId: activeChat?.id ?? null,
+			activeChatId,
 			provider,
 			providers: this.settingsService.listProviders(),
 			availableModels,
 			status: {
-				isStreaming:
-					activeChat?.messages.some(
-						(message) => message.status === ChatMessageStatus.PENDING,
-					) ?? false,
 				connectionState: 'ready',
 			},
 		};

@@ -8,7 +8,6 @@ export interface WebviewState {
 	providers: ProviderMetadata[];
 	availableModels: ModelInfo[];
 	status: {
-		isStreaming: boolean;
 		connectionState: 'unknown' | 'ready' | 'error';
 		errorMessage?: string;
 	};
@@ -30,7 +29,6 @@ export type WebviewEvent =
 	| { type: 'nimble/chatDeleted'; chatId: string; activeChatId: string | null }
 	| { type: 'nimble/chatSelected'; chatId: string }
 	| { type: 'nimble/messagePatched'; chatId: string; message: ChatMessage }
-	| { type: 'nimble/streamDelta'; chatId: string; messageId: string; delta: string }
 	| { type: 'nimble/turnFinished'; chatId: string; messageId: string; status: ChatMessage['status'] }
 	| { type: 'nimble/modelsLoaded'; models: ModelInfo[] }
 	| { type: 'nimble/providerUpdated'; provider: ProviderSettings }

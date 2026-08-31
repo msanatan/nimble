@@ -12,7 +12,6 @@ export const emptyState: WebviewState = {
 	providers: [],
 	availableModels: [],
 	status: {
-		isStreaming: false,
 		connectionState: 'unknown',
 	},
 };
@@ -50,7 +49,6 @@ export function reduceWebviewEvent(current: WebviewState, event: WebviewEvent): 
 						: chat,
 				),
 			};
-		case 'nimble/streamDelta':
 		case 'nimble/turnFinished':
 			return current;
 		case 'nimble/modelsLoaded':

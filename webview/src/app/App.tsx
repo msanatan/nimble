@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
 	ChatMessageRole,
+	ChatMessageStatus,
 	DEFAULT_CHAT_TITLE,
 } from '../../../src/extension/types/chat';
 import type { ProviderSettings } from '../../../src/extension/types/provider';
@@ -50,13 +51,19 @@ export function App() {
 		() => activeChat?.messages.filter((message) => message.role !== ChatMessageRole.SYSTEM) ?? [],
 		[activeChat],
 	);
+	const isStreaming = useMemo(
+		() => activeChat?.messages.some(
+			(message) => message.status === ChatMessageStatus.PENDING,
+		) ?? false,
+		[activeChat],
+	);
 
 	function updateProvider(provider: ProviderSettings): void {
 		vscode.post({ type: 'nimble/updateProviderSettings', provider });
 	}
 
 	function submitPrompt(prompt: string): void {
-		if (!activeChat || !state.provider.model.trim()) {
+		if (!activeChat || !state.provider.model.trim() || isStreaming) {
 			return;
 		}
 
@@ -139,7 +146,7 @@ export function App() {
 
 			<ChatComposer
 				modelLabel={state.provider.model}
-				isStreaming={state.status.isStreaming}
+				isStreaming={isStreaming}
 				canSubmit={Boolean(activeChat && state.provider.model.trim())}
 				canCancel={Boolean(activeChat)}
 				onSubmit={submitPrompt}

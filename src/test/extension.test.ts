@@ -1,5 +1,11 @@
 import * as assert from 'assert';
+import { AgentLoop } from '../extension/agent/AgentLoop';
+import { PromptAssembler } from '../extension/agent/PromptAssembler';
+import { ChatRepository } from '../extension/storage/ChatRepository';
+import { ChatMessageRole, ChatMessageStatus, type ChatThread } from '../extension/types/chat';
 import { parseWebviewRequest } from '../extension/types/protocol';
+import type { ModelProvider, ProviderChatRequest, ProviderSettings } from '../extension/types/provider';
+import { WebviewBridge } from '../extension/webview/WebviewBridge';
 
 suite('Protocol Tests', () => {
 	test('accepts a valid submit prompt message', () => {
@@ -26,5 +32,79 @@ suite('Protocol Tests', () => {
 		});
 
 		assert.strictEqual(message, null);
+	});
+});
+
+suite('Agent correctness tests', () => {
+	test('assembles the newest user prompt exactly once', () => {
+		const chat: ChatThread = {
+			id: 'chat-1',
+			title: 'Test chat',
+			createdAt: '2026-01-01T00:00:00.000Z',
+			updatedAt: '2026-01-01T00:00:00.000Z',
+			messages: [
+				{
+					id: 'system-1',
+					role: ChatMessageRole.SYSTEM,
+					content: 'Be helpful.',
+					status: ChatMessageStatus.COMPLETE,
+					createdAt: '2026-01-01T00:00:00.000Z',
+				},
+				{
+					id: 'user-1',
+					role: ChatMessageRole.USER,
+					content: 'Explain this code.',
+					status: ChatMessageStatus.COMPLETE,
+					createdAt: '2026-01-01T00:00:01.000Z',
+				},
+			],
+		};
+
+		const messages = new PromptAssembler().assemble(chat);
+
+		assert.strictEqual(
+			messages.filter((message) => message.content === 'Explain this code.').length,
+			1,
+		);
+	});
+
+	test('rejects a second turn while the same chat is pending', async () => {
+		let finishStream: (() => void) | undefined;
+		const streamFinished = new Promise<void>((resolve) => {
+			finishStream = resolve;
+		});
+		const provider: ModelProvider = {
+			async listModels() {
+				return [];
+			},
+			async *streamChat(_request: ProviderChatRequest) {
+				await streamFinished;
+				yield { type: 'done' } as const;
+			},
+		};
+		const repository = new ChatRepository();
+		const chat = repository.createChat('Be helpful.');
+		const bridge = new WebviewBridge(async () => true);
+		const agentLoop = new AgentLoop(repository, provider, bridge);
+		const settings: ProviderSettings = {
+			provider: 'test',
+			host: 'http://127.0.0.1',
+			model: 'test-model',
+		};
+
+		const firstTurn = agentLoop.runPrompt(chat.id, 'First', settings);
+		await assert.rejects(
+			agentLoop.runPrompt(chat.id, 'Second', settings),
+			/A turn is already in progress/,
+		);
+		finishStream?.();
+		await firstTurn;
+
+		assert.deepStrictEqual(
+			repository.getChat(chat.id)?.messages
+				.filter((message) => message.role === ChatMessageRole.USER)
+				.map((message) => message.content),
+			['First'],
+		);
 	});
 });

@@ -2,8 +2,8 @@ import { ChatMessageRole, type ChatThread } from '../types/chat';
 import type { ProviderMessage } from '../types/provider';
 
 export class PromptAssembler {
-	public assemble(chat: ChatThread, prompt: string): ProviderMessage[] {
-		const history = chat.messages
+	public assemble(chat: ChatThread): ProviderMessage[] {
+		return chat.messages
 			.filter((message) => message.content.trim().length > 0)
 			.flatMap<ProviderMessage>((message) => {
 				switch (message.role) {
@@ -18,10 +18,5 @@ export class PromptAssembler {
 						return [];
 				}
 			});
-
-		return [
-			...history,
-			{ role: ChatMessageRole.USER, content: prompt },
-		];
 	}
 }
