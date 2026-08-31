@@ -18,7 +18,10 @@ export class PromptAssembler {
 							: [];
 					case ChatMessageRole.ASSISTANT: {
 						const turn = message.turnId ? turnsById.get(message.turnId) : undefined;
-						const toolCalls = turn?.toolCalls.flatMap((toolCall) =>
+						const messageToolCalls = turn?.toolCalls.filter(
+							(toolCall) => toolCall.messageId === message.id,
+						);
+						const toolCalls = messageToolCalls?.flatMap((toolCall) =>
 							toolCall.toolName && toolCall.arguments
 								? [{
 									callId: toolCall.callId,
@@ -35,7 +38,7 @@ export class PromptAssembler {
 							role: 'assistant',
 							content: message.content,
 							toolCalls,
-						}, ...(turn?.toolCalls.flatMap(toolResultMessage) ?? [])];
+						}, ...(messageToolCalls?.flatMap(toolResultMessage) ?? [])];
 					}
 				}
 			});
@@ -56,6 +59,8 @@ function toolResultMessage(toolCall: ToolCallRecord): ProviderMessage[] {
 		content = toolCall.error ?? 'Tool call denied.';
 	} else if (toolCall.status === ToolCallStatus.ERROR) {
 		content = toolCall.error ?? 'Tool call failed.';
+	} else if (toolCall.status === ToolCallStatus.CANCELLED) {
+		content = toolCall.error ?? 'Tool call cancelled.';
 	}
 
 	return content === undefined ? [] : [{

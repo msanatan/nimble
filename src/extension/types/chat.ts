@@ -30,11 +30,13 @@ export enum TurnStatus {
 
 export enum ToolCallStatus {
 	GENERATING = 'generating',
+	READY = 'ready',
 	AWAITING_APPROVAL = 'awaitingApproval',
 	APPROVED = 'approved',
 	DENIED = 'denied',
 	RUNNING = 'running',
 	COMPLETED = 'completed',
+	CANCELLED = 'cancelled',
 	ERROR = 'error',
 }
 
@@ -49,6 +51,7 @@ export type ToolApprovalDecision = 'approved' | 'denied';
 
 export interface ToolCallRecord {
 	callId: string;
+	messageId: string;
 	toolName?: string;
 	arguments?: JsonObject;
 	rawContent?: string;

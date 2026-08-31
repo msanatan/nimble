@@ -3,6 +3,8 @@ import {
 	ChatMessageRole,
 	ChatMessageStatus,
 	DEFAULT_CHAT_TITLE,
+	TurnStatus,
+	type ToolApprovalDecision,
 } from '../../../src/extension/types/chat';
 import type { ProviderSettings } from '../../../src/extension/types/provider';
 import type { WebviewState } from '../../../src/extension/types/protocol';
@@ -51,10 +53,15 @@ export function App() {
 		() => activeChat?.messages.filter((message) => message.role !== ChatMessageRole.SYSTEM) ?? [],
 		[activeChat],
 	);
-	const isStreaming = useMemo(
-		() => activeChat?.messages.some(
-			(message) => message.status === ChatMessageStatus.PENDING,
-		) ?? false,
+	const isTurnActive = useMemo(
+		() => Boolean(
+			activeChat?.turns.some(
+				(turn) =>
+					turn.status === TurnStatus.PENDING || turn.status === TurnStatus.AWAITING_TOOL,
+			) || activeChat?.messages.some(
+				(message) => message.status === ChatMessageStatus.PENDING,
+			),
+		),
 		[activeChat],
 	);
 
@@ -63,7 +70,7 @@ export function App() {
 	}
 
 	function submitPrompt(prompt: string): void {
-		if (!activeChat || !state.provider.model.trim() || isStreaming) {
+		if (!activeChat || !state.provider.model.trim() || isTurnActive) {
 			return;
 		}
 
@@ -79,6 +86,23 @@ export function App() {
 		if (activeChat) {
 			vscode.post({ type: 'nimble/cancelTurn', chatId: activeChat.id });
 		}
+	}
+
+	function resolveToolApproval(
+		turnId: string,
+		callId: string,
+		decision: ToolApprovalDecision,
+	): void {
+		if (!activeChat) {
+			return;
+		}
+		vscode.post({
+			type: 'nimble/resolveToolApproval',
+			chatId: activeChat.id,
+			turnId,
+			callId,
+			decision,
+		});
 	}
 
 	function createChat(): void {
@@ -141,13 +165,14 @@ export function App() {
 					chatId={activeChat?.id ?? null}
 					messages={visibleMessages}
 					turns={activeChat?.turns ?? []}
+					onResolveToolApproval={resolveToolApproval}
 					banner={banner}
 				/>
 			</div>
 
 			<ChatComposer
 				modelLabel={state.provider.model}
-				isStreaming={isStreaming}
+				isStreaming={isTurnActive}
 				canSubmit={Boolean(activeChat && state.provider.model.trim())}
 				canCancel={Boolean(activeChat)}
 				onSubmit={submitPrompt}

@@ -77,6 +77,37 @@ export class ChatRepository {
 		return this.chats.delete(chatId);
 	}
 
+	public recoverInterruptedTurns(): boolean {
+		let changed = false;
+		const timestamp = new Date().toISOString();
+		for (const chat of this.chats.values()) {
+			for (const turn of chat.turns) {
+				if (turn.status !== TurnStatus.PENDING && turn.status !== TurnStatus.AWAITING_TOOL) {
+					continue;
+				}
+				turn.status = TurnStatus.CANCELLED;
+				turn.finishReason = 'cancelled';
+				turn.completedAt = timestamp;
+				for (const message of chat.messages) {
+					if (message.turnId === turn.id && message.status === ChatMessageStatus.PENDING) {
+						message.status = ChatMessageStatus.CANCELLED;
+					}
+				}
+				for (const toolCall of turn.toolCalls) {
+					if (!isActiveToolCallStatus(toolCall.status)) {
+						continue;
+					}
+					toolCall.status = ToolCallStatus.CANCELLED;
+					toolCall.completedAt = timestamp;
+					toolCall.error = 'Interrupted by extension reload.';
+				}
+				chat.updatedAt = timestamp;
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
 	public appendMessage(
 		chatId: string,
 		message: NewChatMessage,
@@ -140,10 +171,23 @@ export class ChatRepository {
 		return turn;
 	}
 
+	public appendTurnMessageId(
+		chatId: string,
+		turnId: string,
+		messageId: string,
+	): TurnRecord {
+		const chat = this.requireChat(chatId);
+		const turn = this.requireTurn(chat, turnId);
+		turn.messageIds.push(messageId);
+		this.touchChat(chat);
+		return turn;
+	}
+
 	public startToolCall(
 		chatId: string,
 		turnId: string,
 		callId: string,
+		messageId: string,
 		toolName?: string,
 	): ToolCallRecord {
 		const chat = this.requireChat(chatId);
@@ -156,6 +200,7 @@ export class ChatRepository {
 
 		const toolCall: ToolCallRecord = {
 			callId,
+			messageId,
 			toolName,
 			approvalClassification: 'unknown',
 			status: ToolCallStatus.GENERATING,
@@ -194,7 +239,7 @@ export class ChatRepository {
 		toolCall.toolName = toolName;
 		toolCall.arguments = structuredClone(args);
 		toolCall.rawContent = rawContent ?? toolCall.rawContent;
-		toolCall.status = ToolCallStatus.AWAITING_APPROVAL;
+		toolCall.status = ToolCallStatus.READY;
 		this.touchChat(chat);
 		return toolCall;
 	}
@@ -276,4 +321,12 @@ export class ChatRepository {
 			}, ...chat.messages],
 		};
 	}
+}
+
+function isActiveToolCallStatus(status: ToolCallStatus): boolean {
+	return status === ToolCallStatus.GENERATING
+		|| status === ToolCallStatus.READY
+		|| status === ToolCallStatus.AWAITING_APPROVAL
+		|| status === ToolCallStatus.APPROVED
+		|| status === ToolCallStatus.RUNNING;
 }

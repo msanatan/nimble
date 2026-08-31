@@ -10,6 +10,8 @@ import { ProviderFactory } from '../provider/ProviderFactory';
 import { WebviewBridge } from './WebviewBridge';
 import { getWebviewHtml } from './getWebviewHtml';
 import type { ModelInfo, ProviderSettings } from '../types/provider';
+import { ToolRegistry } from '../tools/ToolRegistry';
+import { createWorkspaceTools } from '../tools/WorkspaceTools';
 
 export class NimbleWebviewController {
 	private readonly chatStorage: ChatStorage;
@@ -30,16 +32,28 @@ export class NimbleWebviewController {
 		this.systemPromptPromise = new SystemPromptService(context).resolveSystemPrompt();
 		const storedState = this.chatStorage.load();
 		this.chatRepository = new ChatRepository(storedState.chats);
+		const recoveredInterruptedTurns = this.chatRepository.recoverInterruptedTurns();
 		this.settingsService = new SettingsService(context);
 		this.providerSettingsPromise = this.settingsService.getProviderSettings();
 		this.bridge = new WebviewBridge((message) => this.webview.postMessage(message));
+		const toolRegistry = new ToolRegistry();
+		const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
+		if (workspaceRoot?.scheme === 'file') {
+			for (const definition of createWorkspaceTools(workspaceRoot)) {
+				toolRegistry.register('builtIn', definition);
+			}
+		}
 
 		this.agentLoop = new AgentLoop(
 			this.chatRepository,
+			toolRegistry,
 			(event) => this.handleAgentEvent(event),
 		);
 
 		this.activeChatId = storedState.activeChatId;
+		if (recoveredInterruptedTurns) {
+			this.checkpointChats();
+		}
 
 		this.webview.options = {
 			enableScripts: true,
@@ -95,6 +109,16 @@ export class NimbleWebviewController {
 					case 'nimble/cancelTurn':
 						this.agentLoop.cancel(message.chatId);
 						break;
+					case 'nimble/resolveToolApproval':
+						if (!this.agentLoop.resolveToolApproval(
+							message.chatId,
+							message.turnId,
+							message.callId,
+							message.decision,
+						)) {
+							throw new Error('This tool approval request is no longer pending.');
+						}
+						break;
 					case 'nimble/updateProviderSettings': {
 						const previousSettings = await this.providerSettingsPromise;
 						const settings = await this.settingsService.updateProviderSettings(message.provider);
@@ -130,6 +154,7 @@ export class NimbleWebviewController {
 				this.bridge.postMessagePatched(event.chatId, event.message);
 				break;
 			case 'turnStarted':
+			case 'turnContinuationStarted':
 				this.bridge.postTurnPatched(event.chatId, event.turn);
 				this.checkpointChats();
 				break;
@@ -141,6 +166,9 @@ export class NimbleWebviewController {
 				this.bridge.postTurnPatched(event.chatId, event.turn);
 				break;
 			case 'toolCallCompleted':
+			case 'toolApprovalRequested':
+			case 'toolExecutionStarted':
+			case 'toolExecutionFinished':
 				this.bridge.postTurnPatched(event.chatId, event.turn);
 				this.checkpointChats();
 				break;

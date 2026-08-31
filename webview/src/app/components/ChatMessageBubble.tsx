@@ -3,7 +3,9 @@ import { Marked, Renderer } from 'marked';
 import {
 	ChatMessageRole,
 	ChatMessageStatus,
+	ToolCallStatus,
 	type ChatMessage,
+	type ToolApprovalDecision,
 	type ToolCallRecord,
 	type TurnRecord,
 } from '../../../../src/extension/types/chat';
@@ -11,6 +13,11 @@ import {
 interface ChatMessageBubbleProps {
 	message: ChatMessage;
 	turn?: TurnRecord;
+	onResolveToolApproval(
+		turnId: string,
+		callId: string,
+		decision: ToolApprovalDecision,
+	): void;
 }
 
 const renderer = new Renderer();
@@ -27,7 +34,11 @@ const marked = new Marked({
 	renderer,
 });
 
-export function ChatMessageBubble({ message, turn }: ChatMessageBubbleProps) {
+export function ChatMessageBubble({
+	message,
+	turn,
+	onResolveToolApproval,
+}: ChatMessageBubbleProps) {
 	const hasReasoning = Boolean(message.reasoning?.trim());
 	const hasContent = Boolean(message.content.trim());
 
@@ -58,14 +69,33 @@ export function ChatMessageBubble({ message, turn }: ChatMessageBubbleProps) {
 				<div className="generationPlaceholder">Generating…</div>
 			) : null}
 
-			{turn?.toolCalls.map((toolCall) => (
-				<ToolCallBlock key={toolCall.callId} toolCall={toolCall} />
+			{turn?.toolCalls
+				.filter((toolCall) => toolCall.messageId === message.id)
+				.map((toolCall) => (
+				<ToolCallBlock
+					key={toolCall.callId}
+					turnId={turn.id}
+					toolCall={toolCall}
+					onResolveToolApproval={onResolveToolApproval}
+				/>
 			))}
 		</article>
 	);
 }
 
-function ToolCallBlock({ toolCall }: { toolCall: ToolCallRecord }) {
+function ToolCallBlock({
+	turnId,
+	toolCall,
+	onResolveToolApproval,
+}: {
+	turnId: string;
+	toolCall: ToolCallRecord;
+	onResolveToolApproval(
+		turnId: string,
+		callId: string,
+		decision: ToolApprovalDecision,
+	): void;
+}) {
 	const request = toolCall.arguments ?? toolCall.rawContent;
 	const outcome = toolCall.error ?? toolCall.result;
 	return (
@@ -76,6 +106,21 @@ function ToolCallBlock({ toolCall }: { toolCall: ToolCallRecord }) {
 			</div>
 			{request !== undefined ? (
 				<pre>{formatToolValue(request)}</pre>
+			) : null}
+			{toolCall.status === ToolCallStatus.AWAITING_APPROVAL &&
+			toolCall.approvalClassification !== 'none' ? (
+				<div className="toolApprovalActions">
+					<button onClick={() => onResolveToolApproval(
+						turnId,
+						toolCall.callId,
+						'denied',
+					)}>Deny</button>
+					<button className="primary" onClick={() => onResolveToolApproval(
+						turnId,
+						toolCall.callId,
+						'approved',
+					)}>Approve</button>
+				</div>
 			) : null}
 			{outcome !== undefined ? (
 				<div className={toolCall.error ? 'toolCallOutcome error' : 'toolCallOutcome'}>

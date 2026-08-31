@@ -14,7 +14,13 @@ export type AgentEvent =
 		assistantMessageId: string;
 	}
 	| {
-		type: 'toolCallStarted' | 'toolCallArgumentsUpdated' | 'toolCallCompleted';
+		type:
+			| 'toolCallStarted'
+			| 'toolCallArgumentsUpdated'
+			| 'toolCallCompleted'
+			| 'toolApprovalRequested'
+			| 'toolExecutionStarted'
+			| 'toolExecutionFinished';
 		chatId: string;
 		turn: TurnRecord;
 		toolCall: ToolCallRecord;
@@ -25,6 +31,12 @@ export type AgentEvent =
 		messageId: string;
 		status: ChatMessage['status'];
 		turn: TurnRecord;
+	}
+	| {
+		type: 'turnContinuationStarted';
+		chatId: string;
+		turn: TurnRecord;
+		assistantMessageId: string;
 	}
 	| {
 		type: 'turnFailed';

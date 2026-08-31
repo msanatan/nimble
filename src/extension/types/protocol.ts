@@ -1,4 +1,9 @@
-import type { ChatMessage, ChatThread, TurnRecord } from './chat';
+import type {
+	ChatMessage,
+	ChatThread,
+	ToolApprovalDecision,
+	TurnRecord,
+} from './chat';
 import type { ModelInfo, ProviderMetadata, ProviderSettings } from './provider';
 
 export interface WebviewState {
@@ -20,6 +25,13 @@ export type WebviewRequest =
 	| { type: 'nimble/deleteChat'; chatId: string }
 	| { type: 'nimble/submitPrompt'; chatId: string; prompt: string }
 	| { type: 'nimble/cancelTurn'; chatId: string }
+	| {
+		type: 'nimble/resolveToolApproval';
+		chatId: string;
+		turnId: string;
+		callId: string;
+		decision: ToolApprovalDecision;
+	}
 	| { type: 'nimble/updateProviderSettings'; provider: ProviderSettings }
 	| { type: 'nimble/loadModels' };
 
@@ -70,6 +82,13 @@ export function parseWebviewRequest(value: unknown): WebviewRequest | null {
 			return isString(value.chatId) ? value as WebviewRequest : null;
 		case 'nimble/submitPrompt':
 			return isString(value.chatId) && isString(value.prompt)
+				? value as WebviewRequest
+				: null;
+		case 'nimble/resolveToolApproval':
+			return isString(value.chatId) &&
+				isString(value.turnId) &&
+				isString(value.callId) &&
+				(value.decision === 'approved' || value.decision === 'denied')
 				? value as WebviewRequest
 				: null;
 		case 'nimble/updateProviderSettings':

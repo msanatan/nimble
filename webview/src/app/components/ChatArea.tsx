@@ -3,6 +3,7 @@ import { ArrowDown } from 'lucide-react';
 import {
 	ChatMessageRole,
 	type ChatMessage,
+	type ToolApprovalDecision,
 	type TurnRecord,
 } from '../../../../src/extension/types/chat';
 import { ChatMessageBubble } from './ChatMessageBubble';
@@ -11,12 +12,23 @@ interface ChatAreaProps {
 	chatId: string | null;
 	messages: ChatMessage[];
 	turns: TurnRecord[];
+	onResolveToolApproval(
+		turnId: string,
+		callId: string,
+		decision: ToolApprovalDecision,
+	): void;
 	banner: string | null;
 }
 
 const BOTTOM_THRESHOLD = 32;
 
-export function ChatArea({ chatId, messages, turns, banner }: ChatAreaProps) {
+export function ChatArea({
+	chatId,
+	messages,
+	turns,
+	onResolveToolApproval,
+	banner,
+}: ChatAreaProps) {
 	const transcriptRef = useRef<HTMLDivElement | null>(null);
 	const followOutputRef = useRef(true);
 	const latestUserMessageIdRef = useRef<string | null>(null);
@@ -85,6 +97,7 @@ export function ChatArea({ chatId, messages, turns, banner }: ChatAreaProps) {
 							turn={message.turnId
 								? turns.find((entry) => entry.id === message.turnId)
 								: undefined}
+							onResolveToolApproval={onResolveToolApproval}
 						/>
 					))
 				) : (
