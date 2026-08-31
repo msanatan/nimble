@@ -2,7 +2,7 @@
   "name": "nimble",
   "displayName": "Nimble",
   "description": "A minimal, open-source AI coding agent you actually understand",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "engines": {
     "vscode": "^1.115.0"
   },
