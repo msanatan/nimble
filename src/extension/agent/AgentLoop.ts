@@ -1,10 +1,9 @@
-import * as vscode from 'vscode';
+import type { AgentEventSink } from './AgentEvent';
 import { PromptAssembler } from './PromptAssembler';
 import { ProviderFactory } from '../provider/ProviderFactory';
 import type { ChatRepository } from '../storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus } from '../types/chat';
 import type { ModelProvider, ProviderSettings } from '../types/provider';
-import type { WebviewBridge } from '../webview/WebviewBridge';
 
 export class AgentLoop {
 	private readonly promptAssembler = new PromptAssembler();
@@ -13,7 +12,7 @@ export class AgentLoop {
 	public constructor(
 		private readonly chatRepository: ChatRepository,
 		private provider: ModelProvider,
-		private readonly bridge: WebviewBridge,
+		private readonly emit: AgentEventSink,
 	) {}
 
 	public setProvider(provider: ModelProvider): void {
@@ -35,14 +34,14 @@ export class AgentLoop {
 			content: prompt,
 			status: ChatMessageStatus.COMPLETE,
 		});
-		this.bridge.postMessagePatched(chatId, userMessage);
+		this.emit({ type: 'messagePatched', chatId, message: userMessage });
 
 		const assistantMessage = this.chatRepository.appendMessage(chatId, {
 			role: ChatMessageRole.ASSISTANT,
 			content: '',
 			status: ChatMessageStatus.PENDING,
 		});
-		this.bridge.postMessagePatched(chatId, assistantMessage);
+		this.emit({ type: 'messagePatched', chatId, message: assistantMessage });
 
 		const abortController = new AbortController();
 		this.activeControllers.set(chatId, abortController);
@@ -61,7 +60,7 @@ export class AgentLoop {
 					const updated = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
 						content: assistantContent,
 					});
-					this.bridge.postMessagePatched(chatId, updated);
+					this.emit({ type: 'messagePatched', chatId, message: updated });
 				}
 
 				if (event.type === 'reasoningDelta' && event.text) {
@@ -69,7 +68,7 @@ export class AgentLoop {
 					const updated = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
 						reasoning: assistantReasoning,
 					});
-					this.bridge.postMessagePatched(chatId, updated);
+					this.emit({ type: 'messagePatched', chatId, message: updated });
 				}
 
 				if (event.type === 'error') {
@@ -80,8 +79,13 @@ export class AgentLoop {
 			const completed = this.chatRepository.updateMessage(chatId, assistantMessage.id, {
 				status: ChatMessageStatus.COMPLETE,
 			});
-			this.bridge.postMessagePatched(chatId, completed);
-			this.bridge.postTurnFinished(chatId, assistantMessage.id, completed.status);
+			this.emit({ type: 'messagePatched', chatId, message: completed });
+			this.emit({
+				type: 'turnFinished',
+				chatId,
+				messageId: assistantMessage.id,
+				status: completed.status,
+			});
 		} catch (error) {
 			const isAbort = error instanceof Error && error.name === 'AbortError';
 			const message = isAbort ? 'Generation cancelled.' : asErrorMessage(error);
@@ -95,10 +99,20 @@ export class AgentLoop {
 						: assistantContent,
 				status,
 			});
-			this.bridge.postMessagePatched(chatId, updated);
-			this.bridge.postTurnFinished(chatId, assistantMessage.id, updated.status);
+			this.emit({ type: 'messagePatched', chatId, message: updated });
+			this.emit({
+				type: 'turnFinished',
+				chatId,
+				messageId: assistantMessage.id,
+				status: updated.status,
+			});
 			if (!isAbort) {
-				void vscode.window.showErrorMessage(message);
+				this.emit({
+					type: 'turnFailed',
+					chatId,
+					messageId: assistantMessage.id,
+					message,
+				});
 			}
 		} finally {
 			this.activeControllers.delete(chatId);

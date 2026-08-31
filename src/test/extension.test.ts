@@ -1,11 +1,11 @@
 import * as assert from 'assert';
+import type { AgentEvent } from '../extension/agent/AgentEvent';
 import { AgentLoop } from '../extension/agent/AgentLoop';
 import { PromptAssembler } from '../extension/agent/PromptAssembler';
 import { ChatRepository } from '../extension/storage/ChatRepository';
 import { ChatMessageRole, ChatMessageStatus, type ChatThread } from '../extension/types/chat';
 import { parseWebviewRequest } from '../extension/types/protocol';
 import type { ModelProvider, ProviderChatRequest, ProviderSettings } from '../extension/types/provider';
-import { WebviewBridge } from '../extension/webview/WebviewBridge';
 
 suite('Protocol Tests', () => {
 	test('accepts a valid submit prompt message', () => {
@@ -84,8 +84,8 @@ suite('Agent correctness tests', () => {
 		};
 		const repository = new ChatRepository();
 		const chat = repository.createChat('Be helpful.');
-		const bridge = new WebviewBridge(async () => true);
-		const agentLoop = new AgentLoop(repository, provider, bridge);
+		const events: AgentEvent[] = [];
+		const agentLoop = new AgentLoop(repository, provider, (event) => events.push(event));
 		const settings: ProviderSettings = {
 			provider: 'test',
 			host: 'http://127.0.0.1',
@@ -105,6 +105,10 @@ suite('Agent correctness tests', () => {
 				.filter((message) => message.role === ChatMessageRole.USER)
 				.map((message) => message.content),
 			['First'],
+		);
+		assert.strictEqual(
+			events.filter((event) => event.type === 'turnFinished').length,
+			1,
 		);
 	});
 });

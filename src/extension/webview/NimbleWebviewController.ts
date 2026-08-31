@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import type { AgentEvent } from '../agent/AgentEvent';
 import { AgentLoop } from '../agent/AgentLoop';
 import { SystemPromptService } from '../agent/SystemPromptService';
 import { ChatRepository } from '../storage/ChatRepository';
@@ -35,7 +36,11 @@ export class NimbleWebviewController {
 		this.bridge = new WebviewBridge((message) => this.webview.postMessage(message));
 
 		this.provider = ProviderFactory.create(ProviderFactory.defaultProviderId);
-		this.agentLoop = new AgentLoop(this.chatRepository, this.provider, this.bridge);
+		this.agentLoop = new AgentLoop(
+			this.chatRepository,
+			this.provider,
+			(event) => this.handleAgentEvent(event),
+		);
 
 		this.providerSettingsPromise.then((settings) => {
 			this.provider = ProviderFactory.create(settings.provider);
@@ -133,6 +138,24 @@ export class NimbleWebviewController {
 				this.bridge.postError(error instanceof Error ? error.message : 'Unknown error');
 			}
 		});
+	}
+
+	private handleAgentEvent(event: AgentEvent): void {
+		switch (event.type) {
+			case 'messagePatched':
+				this.bridge.postMessagePatched(event.chatId, event.message);
+				break;
+			case 'turnFinished':
+				this.bridge.postTurnFinished(
+					event.chatId,
+					event.messageId,
+					event.status,
+				);
+				break;
+			case 'turnFailed':
+				void vscode.window.showErrorMessage(event.message);
+				break;
+		}
 	}
 
 	private async loadModels(settings: ProviderSettings): Promise<ModelInfo[]> {
